@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>unhoard · a calm daily review for your bookmarks backlog</title>
+  <meta name="description" content="unhoard turns an overgrown Notion database of Twitter/X bookmarks into a five-card daily review, weekend email digests, long-video summaries, and a local MCP server.">
+  <meta property="og:title" content="unhoard · a calm daily review for your bookmarks backlog">
+  <meta property="og:description" content="A five-card daily review, weekend email digests, long-video summaries, and a local MCP server for your Notion Twitter/X bookmarks.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..600&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var KEY = 'unhoard-site-theme';
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+      function stored() {
+        try {
+          var v = localStorage.getItem(KEY);
+          return v === 'light' || v === 'dark' ? v : null;
+        } catch (e) { return null; }
+      }
+
+      function apply(theme) {
+        root.setAttribute('data-theme', theme);
+        var btn = document.getElementById('theme-toggle');
+        if (btn) {
+          var next = theme === 'dark' ? 'light' : 'dark';
+          btn.setAttribute('aria-label', 'Switch to ' + next + ' mode');
+          btn.setAttribute('title', 'Switch to ' + next + ' mode');
+        }
+      }
+
+      // Set the theme before first paint so there is no flash.
+      root.classList.add('js');
+      apply(stored() || (mq && mq.matches ? 'dark' : 'light'));
+
+      if (mq && mq.addEventListener) {
+        mq.addEventListener('change', function (e) {
+          if (!stored()) apply(e.matches ? 'dark' : 'light');
+        });
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text);
+        }
+        return new Promise(function (resolve, reject) {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          document.body.removeChild(ta);
+          if (ok) { resolve(); } else { reject(new Error('copy failed')); }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        // Theme toggle
+        var toggle = document.getElementById('theme-toggle');
+        apply(root.getAttribute('data-theme'));
+        if (toggle) {
+          toggle.addEventListener('click', function () {
+            var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            try { localStorage.setItem(KEY, next); } catch (e) { /* private mode */ }
+            apply(next);
+          });
+        }
+
+        // Copy buttons
+        var status = document.getElementById('copy-status');
+        Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (btn) {
+          var label = btn.textContent;
+          var timer = null;
+          btn.addEventListener('click', function () {
+            var text = btn.getAttribute('data-copy');
+            copyText(text).then(function () {
+              btn.textContent = 'Copied';
+              btn.classList.add('is-copied');
+              if (status) status.textContent = 'Copied: ' + text;
+            }, function () {
+              btn.textContent = 'Press Ctrl+C';
+            }).then(function () {
+              clearTimeout(timer);
+              timer = setTimeout(function () {
+                btn.textContent = label;
+                btn.classList.remove('is-copied');
+                if (status) status.textContent = '';
+              }, 1600);
+            });
+          });
+        });
+
+        // Screenshot tabs
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs [role="tab"]'));
+        function select(tab, focus) {
+          tabs.forEach(function (t) {
+            var on = t === tab;
+            var id = t.getAttribute('data-shot');
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+            t.tabIndex = on ? 0 : -1;
+            var shot = document.getElementById('shot-' + id);
+            var cap = document.getElementById('cap-' + id);
+            if (shot) shot.classList.toggle('is-active', on);
+            if (cap) cap.classList.toggle('is-active', on);
+          });
+          if (focus) tab.focus();
+        }
+        tabs.forEach(function (tab, i) {
+          tab.addEventListener('click', function () { select(tab, false); });
+          tab.addEventListener('keydown', function (e) {
+            var j = -1;
+            if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') j = 0;
+            else if (e.key === 'End') j = tabs.length - 1;
+            if (j >= 0) { e.preventDefault(); select(tabs[j], true); }
+          });
+        });
+      });
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --surface: #ffffff;
+      --surface-2: #f0ede5;
+      --border: #e5e0d5;
+      --border-soft: #eeeae0;
+      --text: #1c1917;
+      --text-body: #292524;
+      --muted: #6b655c;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --amber: #b45309;
+      --amber-mark: #d97706;
+      --amber-soft: #fef3c7;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 6px 20px rgba(28,25,23,0.04);
+      --shadow-lift: 0 1px 2px rgba(0,0,0,0.05), 0 18px 48px rgba(28,25,23,0.10);
+      --sans: "Inter", system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+      --serif: "Newsreader", "Noto Serif", Georgia, serif;
+      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+    [data-theme="dark"] {
+      --bg: #121210;
+      --surface: #1a1916;
+      --surface-2: #24231f;
+      --border: #2e2c26;
+      --border-soft: #25231e;
+      --text: #efede8;
+      --text-body: #dad6cd;
+      --muted: #9a9489;
+      --accent: #60a5fa;
+      --accent-soft: #172554;
+      --amber: #fbbf24;
+      --amber-mark: #d97706;
+      --amber-soft: #451a03;
+      --green: #4ade80;
+      --green-soft: #052e16;
+      --shadow: 0 1px 3px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.28);
+      --shadow-lift: 0 1px 3px rgba(0,0,0,0.5), 0 18px 48px rgba(0,0,0,0.45);
+    }
+    /* Without JavaScript, still follow the system theme. */
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) {
+        --bg: #121210;
+        --surface: #1a1916;
+        --surface-2: #24231f;
+        --border: #2e2c26;
+        --border-soft: #25231e;
+        --text: #efede8;
+        --text-body: #dad6cd;
+        --muted: #9a9489;
+        --accent: #60a5fa;
+        --accent-soft: #172554;
+        --amber: #fbbf24;
+        --amber-soft: #451a03;
+        --green: #4ade80;
+        --green-soft: #052e16;
+        --shadow: 0 1px 3px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.28);
+        --shadow-lift: 0 1px 3px rgba(0,0,0,0.5), 0 18px 48px rgba(0,0,0,0.45);
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text-body);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    img { max-width: 100%; height: auto; display: block; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+    code, kbd { font-family: var(--mono); font-size: 0.86em; }
+    p code, li code, figcaption code {
+      background: var(--surface-2);
+      border-radius: 5px;
+      padding: 1px 5px;
+      white-space: nowrap;
+    }
+    kbd {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      padding: 0 5px;
+      color: var(--text);
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+    section { padding: 44px 0; }
+    h1, h2, h3 { font-family: var(--serif); color: var(--text); font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+    h2 { font-size: clamp(1.7rem, 3.4vw, 2.2rem); line-height: 1.15; text-wrap: balance; }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+    .section-head { margin-bottom: 28px; max-width: 640px; }
+    .section-head p:last-child { margin: 10px 0 0; color: var(--muted); }
+
+    /* Top bar */
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--text); }
+    .brand:hover { text-decoration: none; }
+    .brand img { border-radius: 7px; }
+    .brand span { font-family: var(--serif); font-size: 23px; font-weight: 600; letter-spacing: -0.02em; }
+    .topnav { display: flex; align-items: center; gap: 18px; font-size: 14px; }
+    .topnav a { color: var(--muted); }
+    .topnav a:hover { color: var(--text); text-decoration: none; }
+    #theme-toggle {
+      width: 34px; height: 34px;
+      display: none; align-items: center; justify-content: center;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0;
+      color: var(--muted);
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .js #theme-toggle { display: inline-flex; }
+    #theme-toggle:hover { background: var(--surface); color: var(--text); }
+
+    /* Hero */
+    .hero { padding: 56px 0 52px; }
+    .hero h1 {
+      font-size: clamp(2.5rem, 6.4vw, 4.4rem);
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      max-width: 15ch;
+      text-wrap: balance;
+    }
+    .hero h1 em { font-style: italic; font-weight: 500; color: var(--amber); }
+    .lede { font-size: clamp(1.05rem, 1.6vw, 1.2rem); line-height: 1.6; color: var(--muted); max-width: 58ch; margin: 22px 0 30px; }
+    .cmd {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 8px 8px 8px 16px;
+    }
+    .cmd code {
+      flex: 1; min-width: 0;
+      font-size: 14px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow-x: auto;
+      padding: 6px 0;
+      background: transparent;
+      border-radius: 0;
+      scrollbar-width: none;
+    }
+    .cmd code::-webkit-scrollbar { display: none; }
+    .cmd code::before { content: "$ "; color: var(--muted); user-select: none; }
+    .copy {
+      flex: none;
+      min-width: 68px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px; font-weight: 500;
+      color: var(--text);
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .copy:hover { border-color: var(--muted); }
+    .copy.is-copied { background: var(--green-soft); border-color: transparent; color: var(--green); }
+    html:not(.js) .copy { display: none; }
+    .hero .cmd { max-width: 440px; }
+    .hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 18px; font-size: 15px; font-weight: 500; }
+    .hero-links span { color: var(--muted); font-weight: 400; font-size: 14px; }
+
+    /* Screenshot showcase */
+    .showcase { padding-top: 12px; }
+    .tabs {
+      display: inline-flex; gap: 2px;
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 16px;
+    }
+    html:not(.js) .tabs { display: none; }
+    .tabs button {
+      background: transparent;
+      border: 0;
+      border-radius: 7px;
+      padding: 7px 14px;
+      font-size: 14px; font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .tabs button:hover { color: var(--text); }
+    .tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .frame {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-lift);
+      overflow: hidden;
+    }
+    .frame-bar {
+      display: flex; align-items: center; gap: 14px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+    [data-theme="dark"] .dots i { background: #3d3a33; }
+    .url {
+      flex: 1; max-width: 300px; margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      padding: 2px 10px;
+      font-family: var(--mono); font-size: 11.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .frame-bar::after { content: ""; width: 42px; }
+    .shots { position: relative; aspect-ratio: 2560 / 1720; background: var(--surface-2); }
+    .shot {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover; object-position: center top;
+      opacity: 0; visibility: hidden;
+      /* The outgoing shot holds underneath until the incoming one has faded in. */
+      transition: opacity 0s linear 0.28s, visibility 0s linear 0.28s;
+    }
+    .shot.is-active { opacity: 1; visibility: visible; z-index: 1; transition: opacity 0.28s ease; }
+    .captions { display: grid; margin-top: 16px; }
+    .captions p {
+      grid-area: 1 / 1;
+      margin: 0;
+      max-width: 70ch;
+      font-size: 14.5px;
+      color: var(--muted);
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+    }
+    .captions p.is-active { opacity: 1; visibility: visible; transition: opacity 0.28s ease 0.08s; }
+    .captions strong { color: var(--text); font-weight: 600; }
+
+    /* Pillars */
+    .pillars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .pillar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 26px 26px 22px;
+      display: flex; flex-direction: column;
+    }
+    .pillar h3 { font-size: 1.36rem; line-height: 1.2; }
+    .pillar p { margin: 10px 0 18px; font-size: 15px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: auto 0 0; padding: 0; list-style: none; }
+    .chips li {
+      font-size: 12.5px; font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .chips li.mono { font-family: var(--mono); font-weight: 400; font-size: 12px; border-radius: 6px; }
+    .chips .c-blue { background: var(--accent-soft); color: var(--accent); }
+    .chips .c-amber { background: var(--amber-soft); color: var(--amber); }
+    .chips .c-green { background: var(--green-soft); color: var(--green); }
+
+    /* Lightweight strip */
+    .strip { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 0; margin: 44px 0; }
+    .strip-head { padding: 26px 0 0; }
+    .strip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .strip-grid div { padding: 20px 28px 28px; border-left: 1px solid var(--border); }
+    .strip-grid div:first-child { padding-left: 0; border-left: 0; }
+    .strip-grid div:last-child { padding-right: 0; }
+    .strip-grid strong {
+      display: block;
+      font-family: var(--serif); font-weight: 600;
+      font-size: 1.7rem; line-height: 1.2; letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .strip-grid p { margin: 6px 0 0; font-size: 14.5px; color: var(--muted); }
+
+    /* Quickstart */
+    .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+    .steps li {
+      counter-increment: step;
+      display: grid;
+      grid-template-columns: 44px minmax(0, 4fr) minmax(0, 7fr);
+      gap: 8px 20px;
+      align-items: center;
+      padding: 20px 0;
+      border-top: 1px solid var(--border);
+    }
+    .steps li:last-child { border-bottom: 1px solid var(--border); }
+    .steps li::before {
+      content: counter(step);
+      font-family: var(--serif); font-size: 1.9rem; font-weight: 500; line-height: 1;
+      color: var(--amber-mark);
+    }
+    .steps h3 { font-family: var(--sans); font-size: 1rem; font-weight: 600; letter-spacing: 0; }
+    .steps p { margin: 3px 0 0; font-size: 14.5px; color: var(--muted); }
+    .steps .cmd { box-shadow: none; }
+    .after-steps { margin: 22px 0 0; font-size: 15px; color: var(--muted); }
+
+    /* Footer */
+    footer { padding: 36px 0 56px; font-size: 14px; color: var(--muted); }
+    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; }
+    .foot nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+    .foot a { color: var(--muted); }
+    .foot a:hover { color: var(--text); }
+
+    @media (max-width: 960px) {
+      .steps li { grid-template-columns: 36px minmax(0, 1fr); }
+      .steps .cmd { grid-column: 2; }
+    }
+    @media (max-width: 720px) {
+      section { padding: 34px 0; }
+      .wrap { padding: 0 18px; }
+      .hero { padding: 30px 0 38px; }
+      .hero .cmd { max-width: none; }
+      .pillars { grid-template-columns: 1fr; }
+      .pillar { padding: 22px 20px 20px; }
+      .strip { margin: 34px 0; }
+      .strip-grid { grid-template-columns: 1fr; }
+      .strip-grid div, .strip-grid div:first-child, .strip-grid div:last-child { padding: 18px 0; border-left: 0; border-top: 1px solid var(--border-soft); }
+      .strip-grid div:first-child { border-top: 0; }
+      .tabs { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+      .frame-bar { padding: 8px 10px; }
+      .frame-bar::after { display: none; }
+      .frame { border-radius: 10px; }
+      /* Crop the empty side margins of the screenshots so the content stays legible. */
+      .shots { aspect-ratio: 9 / 8; }
+      .steps .cmd code { white-space: normal; overflow-wrap: anywhere; }
+    }
+    @media (max-width: 400px) {
+      .topnav { gap: 12px; }
+      .cmd { padding-left: 12px; gap: 8px; }
+      .cmd code { font-size: 13px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="unhoard home">
+        <img src="./favicon.svg" alt="" width="30" height="30">
+        <span>unhoard</span>
+      </a>
+      <nav class="topnav" aria-label="Project links">
+        <a href="https://github.com/deven367/unhoard">GitHub</a>
+        <a href="https://pypi.org/project/unhoard-cli/">PyPI</a>
+        <button id="theme-toggle" type="button" aria-label="Toggle light or dark mode"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow">For Notion + Twitter/X bookmarks</p>
+        <h1>Turn a bookmarks backlog into a <em>calm daily habit.</em></h1>
+        <p class="lede">unhoard syncs your overgrown Notion database of Twitter/X bookmarks into a local vault, then hands it back a little at a time: five cards a day in the browser, a short email brief on weekends, and a search tool your coding agent can call.</p>
+        <div class="cmd">
+          <code>uv tool install unhoard-cli</code>
+          <button class="copy" type="button" data-copy="uv tool install unhoard-cli">Copy</button>
+        </div>
+        <p class="hero-links">
+          <a href="https://github.com/deven367/unhoard">View on GitHub →</a>
+          <a href="https://pypi.org/project/unhoard-cli/">unhoard-cli on PyPI →</a>
+          <span>Open source, MIT licensed</span>
+        </p>
+      </section>
+
+      <section class="showcase" aria-labelledby="showcase-title">
+        <h2 id="showcase-title" class="sr-only">Screenshots</h2>
+        <div class="tabs" role="tablist" aria-label="Screenshots">
+          <button type="button" role="tab" id="tab-daily" data-shot="daily" aria-controls="shots" aria-selected="true">Daily Review</button>
+          <button type="button" role="tab" id="tab-thread" data-shot="thread" aria-controls="shots" aria-selected="false" tabindex="-1">Thread Reader</button>
+          <button type="button" role="tab" id="tab-explore" data-shot="explore" aria-controls="shots" aria-selected="false" tabindex="-1">Explore (Dark)</button>
+          <button type="button" role="tab" id="tab-digest" data-shot="digest" aria-controls="shots" aria-selected="false" tabindex="-1">Weekend Digest</button>
+        </div>
+        <figure class="frame">
+          <div class="frame-bar" aria-hidden="true">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="url">127.0.0.1:8765</span>
+          </div>
+          <div class="shots" id="shots" role="tabpanel" aria-label="Screenshot">
+            <img class="shot is-active" id="shot-daily" src="./screenshots/daily-review.png" width="2560" height="1720" decoding="async"
+                 alt="Daily Review in light mode: today's five-card deck, with a paper card showing a summary, takeaways, tags, and Done, Deep Read, Snooze, and Skip buttons.">
+            <img class="shot" id="shot-thread" src="./screenshots/thread-reader.png" width="2560" height="1720" loading="lazy" decoding="async"
+                 alt="Expanded thread reader: a nine-post thread shown in full inside the card, with its figure and numbered posts.">
+            <img class="shot" id="shot-explore" src="./screenshots/explore-dark.png" width="2560" height="1720" loading="lazy" decoding="async"
+                 alt="Explore view in dark mode: a full-text search box, filters for kind, status, and year, tag counts, and bookmark cards.">
+            <img class="shot" id="shot-digest" src="./screenshots/digest-preview.png" width="2560" height="1720" loading="lazy" decoding="async"
+                 alt="Weekend digest preview: an email-style brief listing curated bookmarks with summaries, tags, and links.">
+          </div>
+        </figure>
+        <div class="captions" aria-live="polite">
+          <p class="is-active" id="cap-daily"><strong>Daily Review.</strong> Today's deck is five cards. Each one has a short summary, takeaways, and tags, and takes one key to clear: done, deep read, snooze, or skip.</p>
+          <p id="cap-thread"><strong>Thread Reader.</strong> Press <kbd>Space</kbd> to read the whole thread in place, with its images, nested quote-tweets, and the linked paper or repo.</p>
+          <p id="cap-explore"><strong>Explore, in dark mode.</strong> FTS5 search across every synced thread, narrowed by kind, status, year, or tag.</p>
+          <p id="cap-digest"><strong>Weekend Digest.</strong> Preview the email brief in the dashboard before anything is sent: a few curated picks with summaries and links.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="pillars-title">
+        <div class="section-head">
+          <p class="eyebrow">What it does</p>
+          <h2 id="pillars-title">Four ways back into what you saved</h2>
+        </div>
+        <div class="pillars">
+          <article class="pillar">
+            <h3>Readwise-Style Daily Review</h3>
+            <p>A deck capped at five cards a day, so the backlog never asks for more than a few minutes. Triage from the keyboard: <kbd>j</kbd>/<kbd>k</kbd> to move, <kbd>d</kbd> done, <kbd>s</kbd> deep read, <kbd>z</kbd> snooze, <kbd>x</kbd> skip.</p>
+            <ul class="chips" aria-label="Deck mix">
+              <li class="c-blue">2 Fresh</li>
+              <li class="c-amber">2 Vault Gems</li>
+              <li class="c-green">1 Wildcard</li>
+            </ul>
+          </article>
+          <article class="pillar">
+            <h3>Fri–Sat–Sun Push Digests</h3>
+            <p>A short, themed HTML brief for each weekend day, sent through OpenMail if you set it up. Email is optional: <code>unhoard digest</code> writes a dry-run preview and sends nothing.</p>
+            <ul class="chips" aria-label="Digest themes">
+              <li>Friday Warmup</li>
+              <li>Saturday Deep Dive</li>
+              <li>Sunday Vault Gems</li>
+            </ul>
+          </article>
+          <article class="pillar">
+            <h3>&gt;30m Video Auto-Summaries</h3>
+            <p>Open a post with a video longer than 30 minutes and unhoard transcribes it locally in an isolated subprocess, then writes a summary with clickable timestamped chapters that seek the player.</p>
+            <ul class="chips" aria-label="Transcription tools">
+              <li class="mono">faster-whisper</li>
+              <li class="mono">yt-dlp</li>
+              <li class="mono">ffmpeg</li>
+            </ul>
+          </article>
+          <article class="pillar">
+            <h3>Local MCP Server</h3>
+            <p><code>unhoard mcp</code> gives Claude Code, Codex, Antigravity, and Cursor FTS5 search across full threads, today's deck, and triage. Ask what you bookmarked about a topic without leaving your editor.</p>
+            <ul class="chips" aria-label="Example MCP tools">
+              <li class="mono">search_bookmarks</li>
+              <li class="mono">get_daily_review</li>
+              <li class="mono">mark_bookmark</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <div class="strip" role="group" aria-labelledby="strip-title">
+        <div class="strip-head"><p class="eyebrow" id="strip-title">Lightweight and safe by design</p></div>
+        <div class="strip-grid">
+          <div>
+            <strong>~15 MB of RAM</strong>
+            <p>The dashboard is a standard-library Python server. No FastAPI, no Uvicorn.</p>
+          </div>
+          <div>
+            <strong>SQLite + FTS5</strong>
+            <p>Notion is synced once into a local cache, then incrementally. Search never waits on the API.</p>
+          </div>
+          <div>
+            <strong>Two Notion columns</strong>
+            <p>Write-back only touches <code>Done Reading?</code> and <code>Tags</code>, so Tweetsmash never breaks.</p>
+          </div>
+        </div>
+      </div>
+
+      <section aria-labelledby="quickstart-title">
+        <div class="section-head">
+          <p class="eyebrow">Quickstart</p>
+          <h2 id="quickstart-title">Three commands to your first deck</h2>
+          <p>You need Python 3.11+, <a href="https://docs.astral.sh/uv/">uv</a>, and a Notion database of Twitter/X bookmarks, such as a <a href="https://www.tweetsmash.com/">Tweetsmash</a> export.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <div>
+              <h3>Install</h3>
+              <p>From PyPI. <code>pip install unhoard-cli</code> works too.</p>
+            </div>
+            <div class="cmd">
+              <code>uv tool install unhoard-cli</code>
+              <button class="copy" type="button" data-copy="uv tool install unhoard-cli">Copy</button>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Configure</h3>
+              <p>Creates owner-only config files. Add your Notion integration secret and database ID.</p>
+            </div>
+            <div class="cmd">
+              <code>unhoard init</code>
+              <button class="copy" type="button" data-copy="unhoard init">Copy</button>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Sync, enrich, serve</h3>
+              <p>Pulls your bookmarks, writes summaries and tags with the Codex or Claude Code CLI, and starts the dashboard.</p>
+            </div>
+            <div class="cmd">
+              <code>unhoard sync &amp;&amp; unhoard enrich &amp;&amp; unhoard serve</code>
+              <button class="copy" type="button" data-copy="unhoard sync &amp;&amp; unhoard enrich &amp;&amp; unhoard serve">Copy</button>
+            </div>
+          </li>
+        </ol>
+        <p class="after-steps">The dashboard runs at <code>http://127.0.0.1:8765</code>. The <a href="https://github.com/deven367/unhoard#setup-guide">full setup guide</a> covers the Notion integration, digests, and MCP client config.</p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="foot">
+        <span>unhoard · <a href="https://github.com/deven367/unhoard/blob/main/LICENSE">MIT License</a></span>
+        <nav aria-label="Footer">
+          <a href="https://github.com/deven367/unhoard">GitHub</a>
+          <a href="https://pypi.org/project/unhoard-cli/">PyPI</a>
+          <a href="https://github.com/deven367/unhoard/issues">Issues</a>
+        </nav>
+      </div>
+    </footer>
+  </div>
+  <span class="sr-only" id="copy-status" role="status"></span>
+</body>
+</html>

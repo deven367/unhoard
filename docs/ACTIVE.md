@@ -12,6 +12,7 @@
   - Weekend (Fri–Sat–Sun) HTML/Markdown digest builder + optional OpenMail delivery (`src/unhoard/curation.py`)
   - Stdio MCP server (`src/unhoard/mcp_server.py`)
   - GitHub Actions CI (`.github/workflows/ci.yml`) & OIDC Trusted Publishing release workflow (`.github/workflows/publish.yml`)
+  - GitHub Pages landing homepage (`site/index.html`, `.github/workflows/pages.yml` → `https://deven367.github.io/unhoard/`)
 
 ## Backlog / Next Improvements
 1. Support custom Notion property-name mapping in `config.toml` for non-Tweetsmash bookmark databases.

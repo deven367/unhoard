@@ -1,0 +1,86 @@
+name: Deploy homepage to GitHub Pages
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'src/unhoard/static/favicon.svg'
+      - 'docs/screenshots/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site/screenshots
+          cp site/index.html _site/index.html
+          cp src/unhoard/static/favicon.svg _site/favicon.svg
+          cp docs/screenshots/*.png _site/screenshots/
+          touch _site/.nojekyll
+
+      - name: Verify site files and local links
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import unquote, urlsplit
+
+          site = Path("_site").resolve()
+          required_files = [
+              "index.html",
+              "favicon.svg",
+              ".nojekyll",
+              "screenshots/daily-review.png",
+              "screenshots/thread-reader.png",
+              "screenshots/explore-dark.png",
+              "screenshots/digest-preview.png",
+          ]
+          missing = [name for name in required_files if not (site / name).is_file()]
+          if missing:
+              raise SystemExit(f"Missing site files: {', '.join(missing)}")
+
+          class LocalLinks(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  for name, value in attrs:
+                      if name in {"src", "href"} and value and value.startswith("./"):
+                          path = unquote(urlsplit(value).path)
+                          target = (site / path).resolve()
+                          is_valid = target.is_file() or (target.is_dir() and (target / "index.html").is_file())
+                          if not target.is_relative_to(site) or not is_valid:
+                              raise SystemExit(f"Unresolved {name} on <{tag}>: {value}")
+
+          parser = LocalLinks()
+          parser.feed((site / "index.html").read_text(encoding="utf-8"))
+          parser.close()
+          print("Site files and local links verified")
+          PY
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

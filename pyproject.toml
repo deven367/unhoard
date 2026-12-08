@@ -36,13 +36,14 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.0",
+    "pyyaml>=6.0",
 ]
 transcribe = [
     "faster-whisper>=1.1.0",
 ]
 
 [project.urls]
-Homepage = "https://github.com/deven367/unhoard"
+Homepage = "https://deven367.github.io/unhoard/"
 Repository = "https://github.com/deven367/unhoard"
 Issues = "https://github.com/deven367/unhoard/issues"
 
@@ -53,7 +54,7 @@ unhoard = "unhoard.cli:main"
 packages = ["src/unhoard"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["docs/screenshots"]
+exclude = ["docs/screenshots", "site"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

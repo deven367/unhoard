@@ -8,14 +8,31 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import tomllib
 import urllib.error
 import urllib.request
+
+import yaml
 
 from unhoard.config import AppConfig
 from unhoard.curation import generate_digest, get_or_create_daily_deck
 from unhoard.db import BookmarkStore
 from unhoard.notion_sync import parse_notion_row, simplify_block_tree
 from unhoard.web import create_server
+
+
+def test_pages_workflow_and_sdist_exclude():
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load((root / ".github/workflows/pages.yml").read_text(encoding="utf-8"))
+    assert any(
+        step.get("uses", "").startswith("actions/deploy-pages@")
+        for job in workflow["jobs"].values()
+        for step in job["steps"]
+    )
+
+    with (root / "pyproject.toml").open("rb") as file:
+        project = tomllib.load(file)
+    assert "site" in project["tool"]["hatch"]["build"]["targets"]["sdist"]["exclude"]
 
 
 def _sample_blocks():

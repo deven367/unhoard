@@ -1,5 +1,7 @@
 # unhoard
 
+[Project homepage](https://deven367.github.io/unhoard/)
+
 Turn an overgrown Notion Twitter/X bookmarks database (exported via [Tweetsmash](https://www.tweetsmash.com/) or similar) into something you can actually keep up with:
 
 1. **Readwise-style Daily Review Dashboard** — a calm, keyboard-driven local web UI showing a capped **5-card daily deck** (2 Fresh + 2 Vault Gems + 1 Wildcard), full thread & nested quote-tweet reader, Deep Read queue, and instant full-text search across your entire backlog.
