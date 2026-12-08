@@ -167,7 +167,10 @@ def test_store_fts_daily_deck_digest_and_stdlib_http_server(tmp_path: Path):
     thread.start()
     try:
         st, html = _http_req(base, "/")
-        assert st == 200 and "<title>unhoard" in html
+        assert st == 200 and "<title>unhoard" in html and 'href="/favicon.svg"' in html
+
+        st, svg = _http_req(base, "/favicon.svg")
+        assert st == 200 and "<svg" in svg and "#2563eb" in svg
 
         st, openapi = _http_req(base, "/openapi.json")
         assert st == 200 and openapi["info"]["version"]

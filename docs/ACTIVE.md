@@ -1,6 +1,6 @@
 # ACTIVE — unhoard (`unhoard-cli`)
 
-- **Current Release:** `v0.2.0` — lightweight stdlib HTTP server + lazy CLI imports + subprocess video transcription (#1), published via GitHub Actions OIDC Trusted Publishing to [PyPI (`unhoard-cli`)](https://pypi.org/project/unhoard-cli/) and [GitHub (`deven367/unhoard`)](https://github.com/deven367/unhoard).
+- **Current Release:** `v0.2.1` — Unstacking Cards SVG favicon (#2), lightweight stdlib HTTP server + lazy CLI imports + subprocess video transcription (#1), published via GitHub Actions OIDC Trusted Publishing to [PyPI (`unhoard-cli`)](https://pypi.org/project/unhoard-cli/) and [GitHub (`deven367/unhoard`)](https://github.com/deven367/unhoard).
 - **Workflow:** Active **Track → Fix → Release** maintenance loop (see [`AGENTS.md`](../AGENTS.md)).
 - **Implemented Components:**
   - Incremental Notion sync + recursive Tweetsmash callout/thread parser (`src/unhoard/notion_sync.py`)

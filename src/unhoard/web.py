@@ -76,18 +76,27 @@ class _RequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         LOG.info("%s - %s", self.address_string(), format % args)
 
-    def _send_bytes(self, status: int, content_type: str, payload: bytes) -> None:
+    def _send_bytes(
+        self,
+        status: int,
+        content_type: str,
+        payload: bytes,
+        *,
+        cache_control: str = "no-cache",
+        head_only: bool = False,
+    ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", cache_control)
         self.send_header("Connection", "close")
         self.end_headers()
-        self.wfile.write(payload)
+        if not head_only:
+            self.wfile.write(payload)
 
-    def _send_json(self, status: int, data: Any) -> None:
+    def _send_json(self, status: int, data: Any, *, head_only: bool = False) -> None:
         raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        self._send_bytes(status, "application/json; charset=utf-8", raw)
+        self._send_bytes(status, "application/json; charset=utf-8", raw, head_only=head_only)
 
     def _read_json_body(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length", "0") or "0")
@@ -104,7 +113,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
             raise _APIError(400, "Expected JSON object body")
         return obj
 
-    def _handle(self, method: str) -> None:
+    def _handle(self, method: str, *, head_only: bool = False) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
         params = parse_qs(parsed.query, keep_blank_values=True)
@@ -116,7 +125,26 @@ class _RequestHandler(BaseHTTPRequestHandler):
             if method == "GET":
                 if path == "/":
                     html_bytes = (STATIC_DIR / "index.html").read_bytes()
-                    self._send_bytes(200, "text/html; charset=utf-8", html_bytes)
+                    self._send_bytes(200, "text/html; charset=utf-8", html_bytes, head_only=head_only)
+                    return
+
+                if path == "/favicon.svg":
+                    svg_bytes = (STATIC_DIR / "favicon.svg").read_bytes()
+                    self._send_bytes(
+                        200,
+                        "image/svg+xml; charset=utf-8",
+                        svg_bytes,
+                        cache_control="public, max-age=86400",
+                        head_only=head_only,
+                    )
+                    return
+
+                if path == "/favicon.ico":
+                    self.send_response(302)
+                    self.send_header("Location", "/favicon.svg")
+                    self.send_header("Content-Length", "0")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
                     return
 
                 if path == "/openapi.json":
@@ -126,6 +154,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
                             "openapi": "3.1.0",
                             "info": {"title": "unhoard Readwise Dashboard", "version": __version__},
                         },
+                        head_only=head_only,
                     )
                     return
 
@@ -133,7 +162,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
                     with lock:
                         stats = store.get_stats()
                     stats["long_video_minutes"] = cfg.long_video_minutes
-                    self._send_json(200, stats)
+                    self._send_json(200, stats, head_only=head_only)
                     return
 
                 if path == "/api/daily":
@@ -365,6 +394,9 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         self._handle("GET")
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        self._handle("GET", head_only=True)
 
     def do_POST(self) -> None:  # noqa: N802
         self._handle("POST")
