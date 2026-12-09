@@ -194,6 +194,7 @@
       padding: 2px 8px; border-radius: 6px; cursor: pointer;
     }
     .tag:hover { color: var(--text); }
+    .tag.active-tag { background: var(--accent); color: var(--bg); }
 
     /* ---- Full Post / Thread Reader ---- */
     .thread-reader {
@@ -454,7 +455,26 @@
       border-radius: 8px; border: 1px solid var(--border);
       background: var(--bg); color: var(--text);
     }
-    .filters-bar input { flex: 1; min-width: 220px; }
+    .filters-bar select { min-width: 0; max-width: 100%; }
+    .search-field {
+      display: flex; align-items: center; flex: 1 1 220px; min-width: 0; max-width: 100%;
+      border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+    }
+    .search-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .search-field #f-q {
+      flex: 1 1 220px; min-width: 0; max-width: 100%; width: 0;
+      border: 0; outline: none; background: transparent;
+    }
+    #f-q::-webkit-search-cancel-button { appearance: none; }
+    #f-q-clear {
+      flex: none; margin-right: 3px; padding: 2px 8px;
+      border: 0; background: transparent; color: var(--muted); font-size: 16px;
+    }
+    #f-q-clear:hover { background: var(--surface-2); color: var(--text); }
+    #f-q-clear:focus-visible, .filters-bar select:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 1px;
+    }
+    #explore-status { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
 
     .toast {
       position: fixed; bottom: 20px; right: 20px; z-index: 50;
@@ -528,6 +548,10 @@ const FONT_CYCLE = [
   { id: 'serif', label: 'Aa · Serif' },
   { id: 'quattro', label: 'Aa · Quattro' },
 ];
+const EXPLORE_PAGE_SIZE = 25;
+const EXPLORE_SELECT_FILTERS = {
+  'f-kind': 'kind', 'f-state': 'review_state', 'f-year': 'year', 'f-sort': 'sort',
+};
 
 const state = {
   tab: 'daily',
@@ -542,7 +566,13 @@ const state = {
   filters: { q: '', kind: 'all', review_state: 'all', tag: '', year: '', sort: 'imported_desc' },
   exploreTotal: 0,
   exploreOffset: 0,
+  exploreLoading: false,
+  exploreError: '',
 };
+
+let exploreDebounceTimer;
+let viewRequestSeq = 0;
+let activeViewAbort;
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -576,51 +606,110 @@ async function loadStats() {
     `${cleared}/${s.total} cleared · ${deep} deep · ${s.enriched} enriched`;
 }
 
+function cancelExploreDebounce() {
+  clearTimeout(exploreDebounceTimer);
+  exploreDebounceTimer = undefined;
+}
+
+function invalidateViewRequest() {
+  cancelExploreDebounce();
+  viewRequestSeq++;
+  activeViewAbort?.abort();
+  activeViewAbort = undefined;
+}
+
+function startViewRequest() {
+  invalidateViewRequest();
+  activeViewAbort = new AbortController();
+  return { seq: viewRequestSeq, signal: activeViewAbort.signal };
+}
+
+function isCurrentViewRequest(seq, tab) {
+  return seq === viewRequestSeq && tab === state.tab;
+}
+
 async function loadDaily(reshuffle = false) {
-  const data = await api(`/api/daily?reshuffle=${reshuffle ? 'true' : 'false'}`);
-  state.daily = data;
-  state.items = data.items;
-  state.selectedIdx = 0;
-  render();
+  const { seq, signal } = startViewRequest();
+  try {
+    const data = await api(`/api/daily?reshuffle=${reshuffle ? 'true' : 'false'}`, { signal });
+    if (!isCurrentViewRequest(seq, 'daily')) return;
+    state.daily = data;
+    state.items = data.items;
+    state.selectedIdx = 0;
+    render();
+  } catch (e) {
+    if (e.name !== 'AbortError' && isCurrentViewRequest(seq, 'daily')) {
+      toast('Could not load daily review.');
+      render();
+    }
+  }
 }
 
 async function loadDeepReads() {
-  const data = await api('/api/bookmarks?review_state=deep_read&sort=signal_desc&limit=50');
-  state.items = data.items;
-  state.exploreTotal = data.total;
-  state.selectedIdx = 0;
-  render();
+  const { seq, signal } = startViewRequest();
+  try {
+    const data = await api('/api/bookmarks?review_state=deep_read&sort=signal_desc&limit=50', { signal });
+    if (!isCurrentViewRequest(seq, 'deep')) return;
+    state.items = data.items;
+    state.exploreTotal = data.total;
+    state.selectedIdx = 0;
+    render();
+  } catch (e) {
+    if (e.name !== 'AbortError' && isCurrentViewRequest(seq, 'deep')) {
+      toast('Could not load deep reads.');
+      render();
+    }
+  }
 }
 
-async function loadExplore(resetOffset = true) {
-  if (resetOffset) state.exploreOffset = 0;
+async function loadExplore({ offset = 0 } = {}) {
+  const { seq, signal } = startViewRequest();
+  state.exploreLoading = true;
+  state.exploreError = '';
+  render();
   const p = new URLSearchParams({
-    q: state.filters.q,
-    kind: state.filters.kind,
-    review_state: state.filters.review_state,
-    tag: state.filters.tag,
-    year: state.filters.year,
-    sort: state.filters.sort,
-    limit: '25',
-    offset: String(state.exploreOffset),
+    ...state.filters,
+    limit: String(EXPLORE_PAGE_SIZE),
+    offset: String(offset),
   });
-  const data = await api(`/api/bookmarks?${p}`);
-  state.items = data.items;
-  state.exploreTotal = data.total;
+  try {
+    const data = await api(`/api/bookmarks?${p}`, { signal });
+    if (!isCurrentViewRequest(seq, 'explore')) return;
+    if (offset > 0 && offset >= data.total) {
+      const lastPage = Math.floor(Math.max(0, data.total - 1) / EXPLORE_PAGE_SIZE);
+      return loadExplore({ offset: lastPage * EXPLORE_PAGE_SIZE });
+    }
+    state.items = data.items;
+    state.exploreTotal = data.total;
+    state.exploreOffset = offset;
+  } catch (e) {
+    if (e.name === 'AbortError' || !isCurrentViewRequest(seq, 'explore')) return;
+    state.items = [];
+    state.exploreTotal = 0;
+    state.exploreError = 'Could not load bookmarks. Try searching again.';
+    toast(state.exploreError);
+  }
   state.selectedIdx = 0;
+  state.exploreLoading = false;
   render();
 }
 
 async function openHashCard() {
+  const tab = state.tab;
+  const { seq, signal } = startViewRequest();
   const m = location.hash.match(/^#card\/([0-9a-f-]+)$/i);
   if (!m) return false;
   try {
-    const bm = await api(`/api/bookmarks/${m[1]}`);
-    state.tab = 'explore';
+    const bm = await api(`/api/bookmarks/${m[1]}`, { signal });
+    if (!isCurrentViewRequest(seq, tab)) return false;
+    setTab('explore');
     state.items = [bm];
     state.exploreTotal = 1;
+    state.exploreOffset = 0;
+    state.exploreLoading = false;
+    state.exploreError = '';
+    state.selectedIdx = 0;
     state.expanded.add(bm.page_id);
-    updateTabsUI();
     render();
     return true;
   } catch { return false; }
@@ -945,15 +1034,153 @@ function cardHTML(bm, idx) {
   </article>`;
 }
 
+function mountExplore(app) {
+  app.innerHTML = `
+      <div class="filters-bar">
+        <div class="search-field">
+          <input id="f-q" type="search" aria-label="Search bookmarks" placeholder="Full-text search across synced threads, papers, repos…">
+          <button id="f-q-clear" type="button" aria-label="Clear search" hidden>×</button>
+        </div>
+        <select id="f-kind">
+          <option value="all">All kinds</option>
+          ${['Paper','Repo','Thread','Article','Talk','Tool','Note'].map(k =>
+            `<option value="${k}">${k}</option>`).join('')}
+        </select>
+        <select id="f-state">
+          <option value="all">Any status</option>
+          <option value="unread">Unread</option>
+          <option value="deep_read">Deep Read</option>
+          <option value="done">Done</option>
+          <option value="snoozed">Snoozed</option>
+          <option value="archived">Archived</option>
+        </select>
+        <select id="f-year"><option value="">All years</option></select>
+        <select id="f-sort">
+          <option value="imported_desc">Newest</option>
+          <option value="signal_desc">Highest signal</option>
+          <option value="posted_asc">Oldest first</option>
+        </select>
+      </div>
+      <div id="explore-tags"></div>
+      <div id="explore-status" role="status"></div>
+      <div id="explore-results"></div>
+  `;
+
+  const search = document.getElementById('f-q');
+  const clear = document.getElementById('f-q-clear');
+  let composing = false;
+  const queueSearch = () => {
+    if (state.tab !== 'explore' || !search.isConnected) return;
+    state.filters.q = search.value;
+    clear.hidden = !state.filters.q;
+    invalidateViewRequest();
+    exploreDebounceTimer = setTimeout(() => loadExplore(), 220);
+  };
+  const clearSearch = () => {
+    search.value = '';
+    state.filters.q = '';
+    search.focus();
+    loadExplore();
+  };
+
+  search.addEventListener('compositionstart', () => {
+    composing = true;
+    cancelExploreDebounce();
+  });
+  search.addEventListener('compositionend', () => {
+    composing = false;
+    queueSearch();
+  });
+  search.addEventListener('input', e => {
+    if (!composing && !e.isComposing) queueSearch();
+  });
+  search.addEventListener('keydown', e => {
+    if (composing || e.isComposing) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      state.filters.q = search.value;
+      loadExplore();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      if (search.value) clearSearch();
+      else search.blur();
+    }
+  });
+  clear.addEventListener('click', clearSearch);
+  for (const [id, key] of Object.entries(EXPLORE_SELECT_FILTERS)) {
+    const control = document.getElementById(id);
+    control.addEventListener('change', () => {
+      state.filters[key] = control.value;
+      loadExplore();
+    });
+  }
+  document.getElementById('explore-results').addEventListener('click', e => {
+    const button = e.target.closest('#pg-prev, #pg-next');
+    if (!button || button.disabled || state.exploreLoading || exploreDebounceTimer !== undefined || composing) return;
+    const step = button.id === 'pg-next' ? EXPLORE_PAGE_SIZE : -EXPLORE_PAGE_SIZE;
+    loadExplore({ offset: state.exploreOffset + step });
+  });
+}
+
+function cardsHTML() {
+  return state.items.length ? state.items.map((b, i) => cardHTML(b, i)).join('') :
+    '<div class="empty-state">Nothing here right now. Try switching tabs or clearing your filter.</div>';
+}
+
+function renderExploreResults() {
+  const year = document.getElementById('f-year');
+  const years = Object.keys(state.stats?.by_year || {});
+  const options = '<option value="">All years</option>' +
+    years.map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join('');
+  if (year.innerHTML !== options) {
+    year.innerHTML = options;
+    year.value = state.filters.year;
+  }
+  for (const [id, key] of [['f-q', 'q'], ...Object.entries(EXPLORE_SELECT_FILTERS)]) {
+    const control = document.getElementById(id);
+    if (control !== document.activeElement && control.value !== state.filters[key]) control.value = state.filters[key];
+  }
+  document.getElementById('f-q-clear').hidden = !state.filters.q;
+
+  const tags = document.getElementById('explore-tags');
+  const topTags = state.stats?.top_tags.slice(0, 15) || [];
+  tags.innerHTML = state.filters.tag || topTags.length ? `<div class="tags-row">
+    ${state.filters.tag ? `<button class="tag active-tag" type="button" data-tag="">✕ #${esc(state.filters.tag)}</button>` : ''}
+    ${topTags.map(t => `<button class="tag" type="button" data-tag="${esc(t.tag)}">#${esc(t.tag)} (${t.count})</button>`).join('')}
+  </div>` : '';
+
+  const status = document.getElementById('explore-status');
+  const statusText = state.exploreLoading ? 'Loading bookmarks…' :
+    state.exploreError || `Showing ${state.items.length} of ${state.exploreTotal} bookmarks`;
+  if (status.textContent !== statusText) status.textContent = statusText;
+
+  const results = document.getElementById('explore-results');
+  let html = '';
+  if (!state.exploreError && (!state.exploreLoading || state.items.length)) html = cardsHTML();
+  if (state.exploreTotal > EXPLORE_PAGE_SIZE) {
+    html += `<div style="display:flex;justify-content:center;gap:10px;margin-top:16px;">
+      <button id="pg-prev" ${state.exploreLoading || state.exploreOffset === 0 ? 'disabled' : ''}>← Prev</button>
+      <button id="pg-next" ${state.exploreLoading || state.exploreOffset + EXPLORE_PAGE_SIZE >= state.exploreTotal ? 'disabled' : ''}>Next →</button>
+    </div>`;
+  }
+  results.innerHTML = html;
+  bindEvents(results);
+}
+
 function render() {
   const app = document.getElementById('app');
-  let html = '';
+  if (state.tab === 'explore') {
+    if (!document.getElementById('explore-results')) mountExplore(app);
+    renderExploreResults();
+    return;
+  }
 
+  let header;
   if (state.tab === 'daily') {
     const reviewed = state.items.filter(b => b.review_state !== 'unread').length;
     const total = state.items.length;
     const pct = total ? Math.round((reviewed / total) * 100) : 0;
-    html += `
+    header = `
       <div class="deck-header">
         <div>
           <h2>Today's Review</h2>
@@ -963,8 +1190,8 @@ function render() {
       </div>
       <div class="deck-bar"><div class="deck-bar-fill" style="width:${pct}%"></div></div>
     `;
-  } else if (state.tab === 'deep') {
-    html += `
+  } else {
+    header = `
       <div class="deck-header">
         <div>
           <h2>Deep Read Queue</h2>
@@ -972,58 +1199,10 @@ function render() {
         </div>
       </div>
     `;
-  } else {
-    const years = state.stats ? Object.keys(state.stats.by_year) : [];
-    const topTags = state.stats ? state.stats.top_tags.slice(0, 15) : [];
-    html += `
-      <div class="filters-bar">
-        <input id="f-q" type="search" placeholder="Full-text search across synced threads, papers, repos…" value="${esc(state.filters.q)}">
-        <select id="f-kind">
-          <option value="all">All kinds</option>
-          ${['Paper','Repo','Thread','Article','Talk','Tool','Note'].map(k =>
-            `<option value="${k}" ${state.filters.kind===k?'selected':''}>${k}</option>`).join('')}
-        </select>
-        <select id="f-state">
-          <option value="all" ${state.filters.review_state==='all'?'selected':''}>Any status</option>
-          <option value="unread" ${state.filters.review_state==='unread'?'selected':''}>Unread</option>
-          <option value="deep_read" ${state.filters.review_state==='deep_read'?'selected':''}>Deep Read</option>
-          <option value="done" ${state.filters.review_state==='done'?'selected':''}>Done</option>
-          <option value="snoozed" ${state.filters.review_state==='snoozed'?'selected':''}>Snoozed</option>
-          <option value="archived" ${state.filters.review_state==='archived'?'selected':''}>Archived</option>
-        </select>
-        <select id="f-year">
-          <option value="">All years</option>
-          ${years.map(y => `<option value="${y}" ${state.filters.year===y?'selected':''}>${y}</option>`).join('')}
-        </select>
-        <select id="f-sort">
-          <option value="imported_desc" ${state.filters.sort==='imported_desc'?'selected':''}>Newest</option>
-          <option value="signal_desc" ${state.filters.sort==='signal_desc'?'selected':''}>Highest signal</option>
-          <option value="posted_asc" ${state.filters.sort==='posted_asc'?'selected':''}>Oldest first</option>
-        </select>
-      </div>
-      ${topTags.length ? `<div class="tags-row" style="margin-bottom:14px;">
-        ${state.filters.tag ? `<span class="tag" data-tag="" style="background:var(--accent);color:#fff;">✕ #${esc(state.filters.tag)}</span>` : ''}
-        ${topTags.map(t => `<span class="tag" data-tag="${esc(t.tag)}">#${esc(t.tag)} (${t.count})</span>`).join('')}
-      </div>` : ''}
-      <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">Showing ${state.items.length} of ${state.exploreTotal} bookmarks</div>
-    `;
   }
 
-  if (!state.items.length) {
-    html += `<div class="empty-state">Nothing here right now. Try switching tabs or clearing your filter.</div>`;
-  } else {
-    html += state.items.map((b, i) => cardHTML(b, i)).join('');
-  }
-
-  if (state.tab === 'explore' && state.exploreTotal > 25) {
-    html += `<div style="display:flex;justify-content:center;gap:10px;margin-top:16px;">
-      <button id="pg-prev" ${state.exploreOffset === 0 ? 'disabled' : ''}>← Prev</button>
-      <button id="pg-next" ${state.exploreOffset + 25 >= state.exploreTotal ? 'disabled' : ''}>Next →</button>
-    </div>`;
-  }
-
-  app.innerHTML = html;
-  bindEvents();
+  app.innerHTML = header + cardsHTML();
+  bindEvents(app);
 }
 
 async function triage(pageId, newState) {
@@ -1140,17 +1319,17 @@ function bindVideoSlotEvents(root) {
   });
 }
 
-function bindEvents() {
-  document.querySelectorAll('.card').forEach(el => {
+function bindEvents(root) {
+  root.querySelectorAll('.card').forEach(el => {
     el.addEventListener('click', e => {
-      if (e.target.closest('button, a, input, video, details, summary')) return;
+      if (e.target.closest('button, a, input, video, details, summary, .tag[data-tag]')) return;
       state.selectedIdx = Number(el.dataset.idx);
       render();
     });
   });
-  bindVideoSlotEvents(document);
+  bindVideoSlotEvents(root);
 
-  document.querySelectorAll('video.tweet-video').forEach(vid => {
+  root.querySelectorAll('video.tweet-video').forEach(vid => {
     const pageId = vid.dataset.pageId;
     const videoUrl = vid.dataset.videoUrl;
     const checkDuration = () => {
@@ -1183,66 +1362,42 @@ function bindEvents() {
       }
     }
   }
-  document.querySelectorAll('[data-act]').forEach(btn => {
+  root.querySelectorAll('[data-act]').forEach(btn => {
     btn.addEventListener('click', () => triage(btn.dataset.id, btn.dataset.act));
   });
-  document.querySelectorAll('.toggle-thread-btn').forEach(btn => {
+  root.querySelectorAll('.toggle-thread-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.id;
       if (state.expanded.has(id)) state.expanded.delete(id); else state.expanded.add(id);
       render();
     });
   });
-  document.querySelectorAll('.save-note-btn').forEach(btn => {
+  root.querySelectorAll('.save-note-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const inp = document.querySelector(`.note-input[data-id="${btn.dataset.id}"]`);
+      const inp = root.querySelector(`.note-input[data-id="${btn.dataset.id}"]`);
       if (inp) saveNote(btn.dataset.id, inp.value);
     });
   });
-  document.querySelectorAll('.note-input').forEach(inp => {
+  root.querySelectorAll('.note-input').forEach(inp => {
     inp.addEventListener('keydown', e => {
       if (e.key === 'Enter') saveNote(inp.dataset.id, inp.value);
     });
   });
-  document.querySelectorAll('.tag[data-tag]').forEach(el => {
-    el.addEventListener('click', () => {
-      state.tab = 'explore';
-      state.filters.tag = el.dataset.tag;
-      updateTabsUI();
-      loadExplore(true);
-    });
-  });
-
-  const reshuffle = document.getElementById('btn-reshuffle');
-  if (reshuffle) reshuffle.addEventListener('click', () => loadDaily(true));
-
-  const fq = document.getElementById('f-q');
-  if (fq) {
-    let t;
-    fq.addEventListener('input', () => {
-      state.filters.q = fq.value;
-      clearTimeout(t);
-      t = setTimeout(() => loadExplore(true), 220);
-    });
-  }
-  const bindSel = (id, key) => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('change', () => { state.filters[key] = el.value; loadExplore(true); });
-  };
-  bindSel('f-kind', 'kind');
-  bindSel('f-state', 'review_state');
-  bindSel('f-year', 'year');
-  bindSel('f-sort', 'sort');
-
-  const prev = document.getElementById('pg-prev');
-  if (prev) prev.addEventListener('click', () => { state.exploreOffset = Math.max(0, state.exploreOffset - 25); loadExplore(false); });
-  const next = document.getElementById('pg-next');
-  if (next) next.addEventListener('click', () => { state.exploreOffset += 25; loadExplore(false); });
+  root.querySelector('#btn-reshuffle')?.addEventListener('click', () => loadDaily(true));
 }
 
-function updateTabsUI() {
+function setTab(tab) {
+  if (tab === state.tab) return;
+  state.tab = tab;
+  state.items = [];
+  state.selectedIdx = 0;
+  state.exploreTotal = 0;
+  state.exploreOffset = 0;
+  state.exploreLoading = false;
+  state.exploreError = '';
+  document.getElementById('app').replaceChildren();
   document.querySelectorAll('.nav-tab').forEach(b => {
-    b.classList.toggle('active', b.dataset.tab === state.tab);
+    b.classList.toggle('active', b.dataset.tab === tab);
   });
 }
 
@@ -1260,14 +1415,21 @@ document.getElementById('btn-font').addEventListener('click', () => {
   applyReaderFont(next.id);
 });
 
+document.getElementById('app').addEventListener('click', e => {
+  const tag = e.target.closest('.tag[data-tag]');
+  if (!tag) return;
+  setTab('explore');
+  state.filters.tag = tag.dataset.tag;
+  loadExplore();
+});
+
 document.querySelectorAll('.nav-tab').forEach(btn => {
   btn.addEventListener('click', () => {
-    state.tab = btn.dataset.tab;
+    setTab(btn.dataset.tab);
     history.replaceState(null, '', '#');
-    updateTabsUI();
     if (state.tab === 'daily') loadDaily(false);
     else if (state.tab === 'deep') loadDeepReads();
-    else loadExplore(true);
+    else loadExplore();
   });
 });
 
@@ -1305,7 +1467,9 @@ document.getElementById('digest-modal').addEventListener('click', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input, textarea, select')) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.key === ' ' && e.target.closest?.('#app button, #app a')) return;
   const cur = state.items[state.selectedIdx];
   if (!cur) return;
   if (e.key === 'j') { state.selectedIdx = Math.min(state.items.length - 1, state.selectedIdx + 1); render(); document.querySelector('.card.selected')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
@@ -1328,8 +1492,15 @@ document.addEventListener('keydown', e => {
   const savedTheme = localStorage.getItem('vault-theme');
   if (savedTheme) document.documentElement.dataset.theme = savedTheme;
   applyReaderFont(localStorage.getItem('vault-reader-font') || 'sans');
-  await loadStats();
-  if (!(await openHashCard())) {
+  const initialSeq = viewRequestSeq;
+  await loadStats().catch(() => toast('Could not load bookmark stats.'));
+  if (!isCurrentViewRequest(initialSeq, 'daily')) {
+    if (state.tab === 'explore') render();
+    return;
+  }
+  const hashCard = openHashCard();
+  const hashSeq = viewRequestSeq;
+  if (!(await hashCard) && isCurrentViewRequest(hashSeq, 'daily')) {
     await loadDaily(false);
   }
 })();

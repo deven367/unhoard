@@ -5,13 +5,17 @@ from __future__ import annotations
 from datetime import date
 import json
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 import threading
 import tomllib
 import urllib.error
+from urllib.parse import urlencode
 import urllib.request
 
+import pytest
 import yaml
 
 from unhoard.config import AppConfig
@@ -253,6 +257,105 @@ def test_parse_notion_row_handles_empty_optional_fields():
     assert parsed["author_handle"] == "@alice"
     assert parsed["bookmark_type"] == "Thread"
     assert parsed["notion_done_reading"] is None
+
+
+@pytest.fixture
+def tied_bookmarks(tmp_path):
+    cfg = AppConfig(notion_env=tmp_path / "notion.env", state_dir=tmp_path)
+    store = BookmarkStore(cfg.db_path)
+    try:
+        for page_id in ("page-c", "page-e", "page-a", "page-d", "page-b"):
+            title = 'Bookmark model"v2' if page_id == "page-a" else "Bookmark model v3"
+            store.upsert_notion_row({
+                "page_id": page_id,
+                "posted_at": "2025-01-01T00:00:00Z",
+                "imported_at": "2025-01-02T00:00:00Z",
+                "tweet_title": title,
+            })
+            store.save_enrichment(
+                page_id, clean_title=title, tldr="", key_takeaways=[], kind="Note",
+                effort="Quick", signal_score=3, tags=[], model="test",
+            )
+        yield cfg, store
+    finally:
+        store.close()
+
+
+def test_search_handles_fts_syntax_and_embedded_quotes(tied_bookmarks):
+    cfg, store = tied_bookmarks
+    default_items, _ = store.search_bookmarks()
+    default_ids = [item["page_id"] for item in default_items]
+    punctuation = ("*", '"', "()", ":::", "* () :::", "-", "---", "\x00")
+    cases = (
+        [(query, default_ids) for query in punctuation]
+        + [
+            ('model"v2', ["page-a"]),
+            ("Bookmark - v2", ["page-a"]),
+            ("model\x00v2", ["page-a"]),
+        ]
+    )
+
+    srv = create_server(cfg, host="127.0.0.1", port=0)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        for query, expected_ids in cases:
+            for sort in ("imported_desc", "relevance"):
+                items, total = store.search_bookmarks(query=query, sort=sort)
+                assert total == len(expected_ids)
+                assert [item["page_id"] for item in items] == expected_ids
+
+                params = {"q": query}
+                if sort == "relevance":
+                    params["sort"] = sort
+                status, payload = _http_req(base, f"/api/bookmarks?{urlencode(params)}")
+                assert status == 200, (query, sort, payload)
+                assert payload["total"] == len(expected_ids)
+                assert [item["page_id"] for item in payload["items"]] == expected_ids
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=2)
+
+
+@pytest.mark.parametrize("sort,query,ascending", [
+    ("imported_desc", "", False),
+    ("posted_desc", "", False),
+    ("posted_asc", "", True),
+    ("signal_desc", "", False),
+    ("relevance", "bookmark", False),
+    ("relevance", ":::()", False),
+])
+def test_search_paginates_tied_rows_in_page_id_order(tied_bookmarks, sort, query, ascending):
+    _, store = tied_bookmarks
+    seen = []
+    for offset in (0, 2, 4, 6):
+        items, total = store.search_bookmarks(query=query, sort=sort, limit=2, offset=offset)
+        assert total == 5
+        seen.extend(item["page_id"] for item in items)
+    expected = ["page-a", "page-b", "page-c", "page-d", "page-e"]
+    assert seen == (expected if ascending else expected[::-1])
+
+
+def test_explore_search_markup_and_request_guards():
+    path = Path(__file__).resolve().parents[1] / "src/unhoard/static/index.html"
+    script, = re.findall(r"<script>(.*?)</script>", path.read_text(encoding="utf-8"), re.DOTALL)
+    for marker in (
+        'id="explore-results"',
+        'id="f-q-clear"',
+        'aria-label="Search bookmarks"',
+        "new AbortController()",
+        "compositionstart",
+        "compositionend",
+        "#app button, #app a",
+    ):
+        assert marker in script
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available for inline JS syntax check")
+    subprocess.run([node, "--check", "-"], input=script, text=True, check=True)
 
 
 def test_serve_imports_stay_lightweight():

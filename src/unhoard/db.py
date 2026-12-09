@@ -658,15 +658,15 @@ class BookmarkStore:
         params: list[Any] = []
         join = ""
 
-        q = query.strip()
-        if q:
-            # Make FTS5 query forgiving by quoting individual words with prefix matching
-            tokens = [t.strip('"\'()*:') for t in q.split() if t.strip('"\'()*:')]
-            if tokens:
-                fts_expr = " AND ".join(f'"{t}"*' for t in tokens)
-                join = "JOIN bookmarks_fts fts ON fts.page_id = b.page_id"
-                where.append("bookmarks_fts MATCH ?")
-                params.append(fts_expr)
+        # Quote each alphanumeric token as an FTS5 phrase with prefix matching.
+        words = [word.strip('"\'()*:') for word in query.replace("\x00", " ").split()]
+        tokens = [word.replace('"', '""') for word in words if any(c.isalnum() for c in word)]
+        has_fts = bool(tokens)
+        if has_fts:
+            fts_expr = " AND ".join(f'"{token}"*' for token in tokens)
+            join = "JOIN bookmarks_fts fts ON fts.page_id = b.page_id"
+            where.append("bookmarks_fts MATCH ?")
+            params.append(fts_expr)
 
         if review_state and review_state != "all":
             where.append("b.review_state = ?")
@@ -692,14 +692,18 @@ class BookmarkStore:
 
         where_sql = ("WHERE " + " AND ".join(where)) if where else ""
 
+        newest_first = "b.imported_at DESC, b.posted_at DESC, b.page_id DESC"
         order_map = {
-            "imported_desc": "b.imported_at DESC, b.posted_at DESC",
-            "posted_desc": "b.posted_at DESC, b.imported_at DESC",
-            "posted_asc": "b.posted_at ASC, b.imported_at ASC",
-            "signal_desc": "COALESCE(b.signal_score, 0) DESC, b.imported_at DESC",
-            "relevance": "bm25(bookmarks_fts) ASC, COALESCE(b.signal_score, 0) DESC" if q else "b.imported_at DESC",
+            "imported_desc": newest_first,
+            "posted_desc": "b.posted_at DESC, b.imported_at DESC, b.page_id DESC",
+            "posted_asc": "b.posted_at ASC, b.imported_at ASC, b.page_id ASC",
+            "signal_desc": "COALESCE(b.signal_score, 0) DESC, b.imported_at DESC, b.page_id DESC",
+            "relevance": (
+                "bm25(bookmarks_fts) ASC, COALESCE(b.signal_score, 0) DESC, b.page_id DESC"
+                if has_fts else newest_first
+            ),
         }
-        order_sql = order_map.get(sort, order_map["imported_desc"])
+        order_sql = order_map.get(sort, newest_first)
 
         total = self.conn.execute(
             f"SELECT COUNT(*) AS c FROM bookmarks b {join} {where_sql}",
