@@ -1,6 +1,7 @@
 # ACTIVE — unhoard (`unhoard-cli`)
 
-- **Current Release:** `v0.2.2` — Explore search bar focus preservation, request cancellation, and FTS5 punctuation/quote hardening (#4), GitHub Pages homepage (#3), Unstacking Cards SVG favicon (#2), and lightweight stdlib HTTP server + lazy CLI imports + subprocess video transcription (#1), published via GitHub Actions OIDC Trusted Publishing to [PyPI (`unhoard-cli`)](https://pypi.org/project/unhoard-cli/) and [GitHub (`deven367/unhoard`)](https://github.com/deven367/unhoard).
+- **Release:** `v0.3.0` (#5) brings compact daily review cards and expandable Explore results, mobile triage, a shortcut guide, session Undo, snooze presets, and deck resume and completion. Due snoozes bypass the surfacing cooldown. Previous release `v0.2.2` fixed Explore search focus, request cancellation and FTS5 punctuation.
+- **Dashboard smoke test:** With system Chromium, run `uv run --with playwright pytest -q` to include the browser regression test using a temporary vault.
 - **Workflow:** Active **Track → Fix → Release** maintenance loop (see [`AGENTS.md`](../AGENTS.md)).
 - **Implemented Components:**
   - Incremental Notion sync + recursive Tweetsmash callout/thread parser (`src/unhoard/notion_sync.py`)

@@ -41,9 +41,54 @@ def _parse_dt(s: str | None) -> datetime | None:
         return None
 
 
-def _eligible_unread(store: BookmarkStore, *, exclude_surfaced_days: int = 14) -> list[dict[str, Any]]:
-    """Return bookmarks eligible for resurfacing (unread, or snoozed past snooze_until)."""
-    today = _today_str()
+SNOOZE_NEXT_WEEKEND = "next_weekend"
+MAX_SNOOZE_DAYS = 3650
+
+
+def resolve_snooze_until(snooze_days: Any, *, today: date | None = None) -> str:
+    """Return the ISO date a snooze ends.
+
+    ``snooze_days`` is a positive day count or ``"next_weekend"`` (the next
+    Saturday strictly after ``today``). Raises ValueError for anything else.
+    """
+    base = today or date.today()
+    if snooze_days == SNOOZE_NEXT_WEEKEND:
+        days = (5 - base.weekday()) % 7 or 7
+    else:
+        if isinstance(snooze_days, bool) or not isinstance(snooze_days, (int, str)):
+            raise ValueError(f"Invalid snooze_days: {snooze_days!r}")
+        days = int(snooze_days)
+        if not 1 <= days <= MAX_SNOOZE_DAYS:
+            raise ValueError(f"snooze_days must be between 1 and {MAX_SNOOZE_DAYS}")
+    return (base + timedelta(days=days)).isoformat()
+
+
+def is_snooze_due(bm: dict[str, Any], *, today: date | None = None) -> bool:
+    """True when a snoozed bookmark's snooze has ended (or never had an end date)."""
+    if bm.get("review_state") != "snoozed":
+        return False
+    until = bm.get("snooze_until")
+    return not until or until <= _today_str(today)
+
+
+def is_pending_review(bm: dict[str, Any], *, today: date | None = None) -> bool:
+    """True when a deck card still needs triage: unread, or a snooze that has come due."""
+    return bm.get("review_state") == "unread" or is_snooze_due(bm, today=today)
+
+
+def _eligible_unread(
+    store: BookmarkStore,
+    *,
+    exclude_surfaced_days: int = 14,
+    today: date | None = None,
+) -> list[dict[str, Any]]:
+    """Return bookmarks eligible for resurfacing (unread, or snoozed past snooze_until).
+
+    The surfacing cooldown only applies to unread rows: a snooze that has come due
+    is always eligible, otherwise snoozing a deck card for < 14 days would hide it
+    until the cooldown also expired.
+    """
+    today_s = _today_str(today)
     cutoff = datetime.now(timezone.utc) - timedelta(days=exclude_surfaced_days)
     rows = store.conn.execute(
         """
@@ -55,13 +100,13 @@ def _eligible_unread(store: BookmarkStore, *, exclude_surfaced_days: int = 14) -
           )
         ORDER BY imported_at DESC
         """,
-        (today,),
+        (today_s,),
     ).fetchall()
     out: list[dict[str, Any]] = []
     for r in rows:
         d = store._row_to_dict(r)
         last_s = _parse_dt(d.get("last_surfaced_at"))
-        if last_s and last_s > cutoff:
+        if d["review_state"] == "unread" and last_s and last_s > cutoff:
             continue
         out.append(d)
     return out
@@ -113,10 +158,10 @@ def build_daily_deck_ids(
 ) -> list[str]:
     target = deck_date or date.today()
     rng = random.Random(f"{target.isoformat()}:{salt}")
-    pool = _eligible_unread(store, exclude_surfaced_days=14)
+    pool = _eligible_unread(store, exclude_surfaced_days=14, today=target)
     if len(pool) < size:
         # Relax cooldown if vault is nearly cleared
-        pool = _eligible_unread(store, exclude_surfaced_days=0)
+        pool = _eligible_unread(store, exclude_surfaced_days=0, today=target)
     if not pool:
         return []
 

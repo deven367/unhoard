@@ -348,7 +348,7 @@ def test_explore_search_markup_and_request_guards():
         "new AbortController()",
         "compositionstart",
         "compositionend",
-        "#app button, #app a",
+        "button, a, summary, video",
     ):
         assert marker in script
 
@@ -383,3 +383,237 @@ def test_mcp_server_registers_expected_tools():
         "sync_notion",
         "transcribe_long_video",
     } <= names
+
+
+def test_resolve_snooze_until_presets_and_validation():
+    from unhoard.curation import resolve_snooze_until
+
+    fri, sat, sun = date(2026, 12, 18), date(2026, 12, 19), date(2026, 12, 20)
+    assert resolve_snooze_until("next_weekend", today=fri) == "2026-12-19"
+    # Strictly after today: on Saturday the next weekend is a week away.
+    assert resolve_snooze_until("next_weekend", today=sat) == "2026-12-26"
+    assert resolve_snooze_until("next_weekend", today=sun) == "2026-12-26"
+    assert resolve_snooze_until(14, today=fri) == "2027-01-01"
+    assert resolve_snooze_until("3", today=fri) == "2026-12-21"
+    for bad in (0, -1, 3651, "soon", None, True, 1.5):
+        with pytest.raises(ValueError):
+            resolve_snooze_until(bad, today=fri)
+
+
+def _seed_ready_bookmarks(store: BookmarkStore, n: int) -> None:
+    for i in range(n):
+        pid = f"bm-{i}"
+        store.upsert_notion_row({
+            "page_id": pid,
+            "author": f"Author {i}",
+            "imported_at": f"2026-11-{i + 1:02d}T00:00:00Z",
+            "notion_done_reading": "Pending",
+        })
+        store.save_page_blocks(
+            pid, raw_blocks=[], plain_text=f"text {i}", author_handle=None, external_urls=[], media=[]
+        )
+
+
+def test_due_snooze_bypasses_surfacing_cooldown(tmp_path: Path):
+    from unhoard.curation import build_daily_deck_ids, is_pending_review
+
+    store = BookmarkStore(tmp_path / "db.sqlite3")
+    try:
+        _seed_ready_bookmarks(store, 8)
+        today = date.today()
+        # All recently surfaced → every unread card is on cooldown.
+        store.mark_surfaced([f"bm-{i}" for i in range(8)])
+        store.update_review_state("bm-1", "snoozed", snooze_until=today.isoformat())
+        store.update_review_state("bm-2", "snoozed", snooze_until=None)
+        store.update_review_state("bm-3", "snoozed", snooze_until="2999-01-01")
+
+        from unhoard.curation import _eligible_unread
+
+        eligible = {b["page_id"] for b in _eligible_unread(store, exclude_surfaced_days=14)}
+        assert eligible == {"bm-1", "bm-2"}  # due snoozes only; future snooze + cooled unread excluded
+
+        assert is_pending_review(store.get_bookmark("bm-1"), today=today)
+        assert is_pending_review(store.get_bookmark("bm-2"), today=today)
+        assert not is_pending_review(store.get_bookmark("bm-3"), today=today)
+        assert is_pending_review(store.get_bookmark("bm-0"), today=today)
+        ids = build_daily_deck_ids(store, deck_date=today, size=2)
+        assert set(ids) == {"bm-1", "bm-2"}
+    finally:
+        store.close()
+
+
+def test_daily_size_pending_snooze_and_triage_undo_api(tmp_path: Path, monkeypatch):
+    cfg = AppConfig(notion_env=tmp_path / "notion.env", state_dir=tmp_path, daily_deck_size=3)
+    store = BookmarkStore(cfg.db_path)
+    _seed_ready_bookmarks(store, 6)
+    store.close()
+
+    # Any attempt to talk to Notion must fail loudly in tests.
+    import unhoard.notion_sync as ns
+
+    notion_calls: list[tuple[str, bool]] = []
+
+    class FakeNotion:
+        def __init__(self, *a, **k):
+            pass
+
+        def update_done_reading(self, page_id, done):
+            notion_calls.append((page_id, done))
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(ns, "NotionClient", FakeNotion)
+    monkeypatch.setattr(AppConfig, "notion_credentials", lambda self: ("k", "db"))
+
+    srv = create_server(cfg, host="127.0.0.1", port=0)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        st, daily = _http_req(base, "/api/daily")
+        assert st == 200
+        assert daily["size"] == 3 and daily["total"] == 3 and daily["reviewed"] == 0
+        assert daily["date"] == date.today().isoformat()
+        assert all("snooze_until" in b for b in daily["items"])
+        pid = daily["items"][0]["page_id"]
+        url = f"/api/bookmarks/{pid}/triage"
+
+        # Snooze to next weekend; response carries the prior state for Undo.
+        st, tr = _http_req(base, url, method="POST", body={"state": "snoozed", "snooze_days": "next_weekend", "sync_to_notion": False})
+        assert st == 200
+        assert tr["previous"] == {"review_state": "unread", "snooze_until": None}
+        until = date.fromisoformat(tr["bookmark"]["snooze_until"])
+        assert until.weekday() == 5 and 1 <= (until - date.today()).days <= 7
+        st, daily = _http_req(base, "/api/daily")
+        assert daily["reviewed"] == 1
+
+        # Expired snooze (absolute date) counts as pending again on the deck.
+        st, tr = _http_req(base, url, method="POST", body={"state": "snoozed", "snooze_until": "2000-01-01", "sync_to_notion": False})
+        assert st == 200 and tr["bookmark"]["snooze_until"] == "2000-01-01"
+        assert tr["previous"]["snooze_until"] == until.isoformat()
+        st, daily = _http_req(base, "/api/daily")
+        assert daily["reviewed"] == 0
+
+        # Mark done (Notion → Done), then Undo restores the expired snooze exactly (Notion → Pending).
+        st, tr = _http_req(base, url, method="POST", body={"state": "done"})
+        assert st == 200 and tr["notion_synced"] is True
+        prev = tr["previous"]
+        # Keep the local change intact if reversing a synced action fails.
+        with monkeypatch.context() as fail:
+            def offline(*args):
+                raise RuntimeError("offline")
+
+            fail.setattr(FakeNotion, "update_done_reading", offline)
+            st, _ = _http_req(base, url, method="POST", body={
+                "state": prev["review_state"], "snooze_until": prev["snooze_until"],
+                "require_notion_sync": True,
+            })
+            assert st == 502
+            assert _http_req(base, f"/api/bookmarks/{pid}")[1]["review_state"] == "done"
+        assert prev == {"review_state": "snoozed", "snooze_until": "2000-01-01"}
+        st, tr = _http_req(base, url, method="POST", body={"state": prev["review_state"], "snooze_until": prev["snooze_until"]})
+        assert st == 200
+        assert tr["bookmark"]["review_state"] == "snoozed" and tr["bookmark"]["snooze_until"] == "2000-01-01"
+        assert tr["bookmark"]["notion_done_reading"] == "Pending"
+        assert notion_calls == [(pid, True), (pid, False)]
+
+        # Undo to an open-ended (legacy) snooze, and a plain unread Undo with null snooze_until.
+        st, tr = _http_req(base, url, method="POST", body={"state": "snoozed", "snooze_until": None, "sync_to_notion": False})
+        assert st == 200 and tr["bookmark"]["snooze_until"] is None
+        st, tr = _http_req(base, url, method="POST", body={"state": "unread", "snooze_until": None, "sync_to_notion": False})
+        assert st == 200 and tr["bookmark"]["review_state"] == "unread" and tr["bookmark"]["snooze_until"] is None
+        assert len(notion_calls) == 2  # non-done transitions never touch Notion
+
+        # Validation → 400, no state change.
+        for body in (
+            {"state": "snoozed", "snooze_days": 0},
+            {"state": "snoozed", "snooze_days": "someday"},
+            {"state": "snoozed", "snooze_until": "not-a-date"},
+            {"state": "done", "snooze_until": "2030-01-01"},
+        ):
+            st, err = _http_req(base, url, method="POST", body={**body, "sync_to_notion": False})
+            assert st == 400 and "detail" in err, body
+        st, bm = _http_req(base, f"/api/bookmarks/{pid}")
+        assert bm["review_state"] == "unread"
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=2)
+
+
+def test_dashboard_review_flow(tmp_path: Path, monkeypatch):
+    """Run with uv run --with playwright pytest -k dashboard_review_flow and system Chromium."""
+    pw = pytest.importorskip("playwright.sync_api")
+    chromium = shutil.which("chromium") or shutil.which("google-chrome")
+    if not chromium:
+        pytest.skip("No system Chromium")
+
+    cfg = AppConfig(notion_env=tmp_path / "notion.env", state_dir=tmp_path)
+    store = BookmarkStore(cfg.db_path)
+    _seed_ready_bookmarks(store, 10)
+    store.save_daily_deck(date.today().isoformat(), [f"bm-{i}" for i in range(5)])
+    store.close()
+    # No credentials or requests to external services, even on a configured workstation.
+    monkeypatch.setattr(AppConfig, "notion_credentials", lambda self: pytest.fail("Unexpected write"))
+    srv = create_server(cfg, host="127.0.0.1", port=0)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with pw.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=chromium)
+            page = browser.new_page()
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(base)
+
+            def selected(i):
+                pw.expect(page.locator(".card.selected")).to_have_attribute("data-id", f"bm-{i}")
+
+            selected(0)
+            page.focus('[data-id="bm-1"] .deep-btn')
+            selected(1)
+            page.keyboard.press("x")
+            selected(2)
+            page.keyboard.press("u")
+            selected(1)
+            page.keyboard.press("k")
+            selected(0)
+            page.click('[data-id="bm-2"] [data-act="archived"]')
+            selected(3)
+            page.reload()
+            selected(3)
+            page.keyboard.press("z")
+            page.click('[data-days="1"]')
+            selected(4)
+            page.click("#toast button")
+            selected(3)
+            page.set_viewport_size({"width": 360, "height": 740})
+            assert page.locator(".triage-btns:visible").count() == 1
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            for i in (4, 0, 1):
+                page.click(".selected .deep-btn")
+                selected(i)
+            page.keyboard.press("x")
+            pw.expect(page.locator("#btn-reshuffle")).to_be_visible()
+            page.keyboard.press("u")
+            selected(1)
+            page.keyboard.press("x")
+            page.click("#btn-reshuffle")
+            pw.expect(page.locator(".card")).to_have_count(5)
+            page.select_option("#mobile-nav", "explore")
+            pw.expect(page.locator(".library-row")).to_have_count(10)
+            page.fill("#f-q", "text 7")
+            pw.expect(page.locator(".library-row")).to_have_count(1)
+            pw.expect(page.locator("#f-q")).to_be_focused()
+            page.click(".row-open")
+            pw.expect(page.locator(".thread-reader")).to_be_visible()
+            pw.expect(page.locator(".selected")).to_be_focused()
+            assert not errors
+            browser.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=2)

@@ -4,7 +4,7 @@
 
 Turn an overgrown Notion Twitter/X bookmarks database (exported via [Tweetsmash](https://www.tweetsmash.com/) or similar) into something you can actually keep up with:
 
-1. **Readwise-style Daily Review Dashboard** — a calm, keyboard-driven local web UI showing a capped **5-card daily deck** (2 Fresh + 2 Vault Gems + 1 Wildcard), full thread & nested quote-tweet reader, Deep Read queue, and instant full-text search across your entire backlog.
+1. **Readwise-style Daily Review Dashboard** — a calm, keyboard-driven local web UI showing a **5-card daily deck** by default (2 Fresh + 2 Vault Gems + 1 Wildcard), full thread & nested quote-tweet reader, Deep Read queue, and instant full-text search across your entire backlog.
 2. **Weekend Push Email Digest (Fri–Sat–Sun)** — a short, Outlook-safe HTML brief curated from your unread vault so you steadily chip away at papers, repos, and threads without opening another app.
 3. **Local MCP Server (`unhoard`)** — exposes your synced, enriched bookmark vault to coding agents (Claude Code, Codex, Antigravity, Cursor, etc.) so you can ask *"what did I bookmark about X?"* on demand.
 
@@ -14,6 +14,8 @@ Turn an overgrown Notion Twitter/X bookmarks database (exported via [Tweetsmash]
 
 ### Daily Review (Light Mode)
 ![Daily Review Dashboard](https://raw.githubusercontent.com/deven367/unhoard/main/docs/screenshots/daily-review.png)
+
+[Mobile review with pinned actions](docs/screenshots/mobile.png)
 
 ### Expanded Thread Reader
 ![Expanded Thread Reader](https://raw.githubusercontent.com/deven367/unhoard/main/docs/screenshots/thread-reader.png)
@@ -136,7 +138,11 @@ make serve
 # Opens on http://127.0.0.1:8765
 ```
 
-**Keyboard shortcuts:**
+Daily Review remembers your selected unread card on this device. Open a title to visit its source, use **•••** for other links, or choose **Show more** for takeaways, tags, the full post and notes. On phones, tap a card’s summary to select it. The bottom bar shows which bookmark you’re about to change.
+
+When the deck is complete, stop for the day or request another deck. **Explore** shows compact search results. Select a row to read and act on it.
+
+**Keyboard shortcuts**
 
 | Key | Action |
 |---|---|
@@ -144,12 +150,14 @@ make serve
 | `Space` | Expand / collapse full post or thread reader |
 | `d` | Mark **Done** (syncs `Done Reading? → Done` back to Notion) |
 | `s` | Save to **Deep Read** queue |
-| `z` | **Snooze** for 14 days (resurfaces automatically later) |
-| `x` | **Skip / Archive** locally |
+| `z` | Choose tomorrow, next weekend (the next Saturday), or two weeks |
+| `x` | **Archive** locally |
+| `u` | Undo the last review action in this session |
+| `?` | Show all shortcuts |
 | `o` | Open primary link (paper / repo / article) |
 | `t` | Open original tweet |
 
-Use the **`Aa`** button in the top bar to switch reader typography between **Sans** (`Inter`), **Serif** (`Newsreader`), and **Quattro** (`iA Writer Quattro`), and **`◐`** to toggle Light/Dark mode.
+The **☰** menu contains reader fonts, theme, digest preview, Notion sync, and Undo. Undo restores the prior review state and snooze date. If the original action synced to Notion, Undo also attempts to reverse that change.
 
 ### Long Video Auto-Transcription & Summaries (> 30 min)
 
