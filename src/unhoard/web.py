@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -14,7 +14,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from . import __version__
 from .config import AppConfig
-from .curation import generate_digest, get_or_create_daily_deck
+from .curation import (
+    generate_digest,
+    get_or_create_daily_deck,
+    is_pending_review,
+    resolve_snooze_until,
+)
 from .db import REVIEW_STATES, BookmarkStore
 
 LOG = logging.getLogger("unhoard.web")
@@ -168,13 +173,18 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 if path == "/api/daily":
                     size = _parse_int(params, "size", cfg.daily_deck_size, lo=1, hi=20)
                     reshuffle = _parse_bool(params, "reshuffle", False)
+                    today = date.today()
                     with lock:
-                        items = get_or_create_daily_deck(store, size=size, reshuffle=reshuffle)
-                    reviewed = sum(1 for b in items if b["review_state"] != "unread")
+                        items = get_or_create_daily_deck(
+                            store, deck_date=today, size=size, reshuffle=reshuffle
+                        )
+                    # A snooze that has come due is still pending on today's deck.
+                    reviewed = sum(1 for b in items if not is_pending_review(b, today=today))
                     self._send_json(
                         200,
                         {
-                            "date": date.today().isoformat(),
+                            "date": today.isoformat(),
+                            "size": size,
                             "total": len(items),
                             "reviewed": reviewed,
                             "items": items,
@@ -288,19 +298,34 @@ class _RequestHandler(BaseHTTPRequestHandler):
                     new_state = str(body.get("state") or "")
                     if new_state not in REVIEW_STATES:
                         raise _APIError(400, f"Invalid state: {new_state}")
-                    snooze_days = int(body.get("snooze_days", 14))
                     sync_to_notion = bool(body.get("sync_to_notion", True))
+                    snooze_until: str | None = None
+                    if "snooze_until" in body:
+                        # Absolute end date (used by Undo to restore a prior snooze
+                        # exactly, including expired ones); null = open-ended snooze.
+                        raw_until = body["snooze_until"]
+                        if raw_until is not None:
+                            if new_state != "snoozed":
+                                raise _APIError(400, "snooze_until is only valid with state 'snoozed'")
+                            try:
+                                snooze_until = date.fromisoformat(str(raw_until)).isoformat()
+                            except ValueError as exc:
+                                raise _APIError(400, "snooze_until must be an ISO date (YYYY-MM-DD)") from exc
+                    elif new_state == "snoozed":
+                        try:
+                            snooze_until = resolve_snooze_until(body.get("snooze_days", 14))
+                        except ValueError as exc:
+                            raise _APIError(400, str(exc)) from exc
 
                     with lock:
                         existing = store.get_bookmark(page_id)
                     if not existing:
                         raise _APIError(404, "Bookmark not found")
+                    previous = {
+                        "review_state": existing["review_state"],
+                        "snooze_until": existing["snooze_until"],
+                    }
 
-                    snooze_until = (
-                        (date.today() + timedelta(days=snooze_days)).isoformat()
-                        if new_state == "snoozed"
-                        else None
-                    )
                     notion_synced = False
                     notion_done_val: str | None = None
                     notion_error: str | None = None
@@ -319,6 +344,9 @@ class _RequestHandler(BaseHTTPRequestHandler):
                             finally:
                                 client.close()
                         except Exception as exc:  # noqa: BLE001
+                            # Undo must stay retryable if the original action reached Notion.
+                            if body.get("require_notion_sync") and not notion_synced:
+                                raise _APIError(502, "Could not reverse the Notion update") from exc
                             notion_error = str(exc)
 
                     with lock:
@@ -334,6 +362,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
                             "ok": True,
                             "notion_synced": notion_synced,
                             "notion_error": notion_error,
+                            "previous": previous,
                             "bookmark": updated,
                         },
                     )

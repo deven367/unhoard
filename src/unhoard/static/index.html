@@ -91,10 +91,13 @@
     }
     button:hover { background: var(--surface-2); }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    [data-theme="dark"] button.primary { color: var(--bg); }
+    button:disabled, body.saving [data-act] { cursor: wait; opacity: .55; }
+    button:disabled { cursor: default; }
     button.primary:hover { filter: brightness(1.08); }
     button.done-btn { background: var(--green-soft); border-color: transparent; color: var(--green); font-weight: 600; }
     button.deep-btn { background: var(--amber-soft); border-color: transparent; color: var(--amber); font-weight: 600; }
-    button.active-state { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 
     header {
       position: sticky; top: 0; z-index: 20;
@@ -108,10 +111,6 @@
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand h1 { font-family: var(--serif); font-size: 21px; font-weight: 600; margin: 0; letter-spacing: -0.02em; }
-    .progress-pill {
-      font-size: 12px; color: var(--muted); background: var(--surface);
-      border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px;
-    }
     .nav-tabs { display: flex; gap: 3px; background: var(--surface-2); padding: 3px; border-radius: 10px; }
     .nav-tab {
       border: none; background: transparent; padding: 6px 13px; border-radius: 7px;
@@ -123,38 +122,30 @@
     main { max-width: 780px; margin: 0 auto; padding: 28px 20px 88px; }
 
     .deck-header {
-      display: flex; align-items: flex-end; justify-content: space-between;
-      margin-bottom: 16px; gap: 12px; flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px; gap: 8px; flex-wrap: wrap;
     }
-    .deck-header h2 { font-family: var(--serif); font-size: 28px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.02em; }
-    .deck-subtitle { color: var(--muted); font-size: 13.5px; margin: 0; }
-    .deck-subtitle code {
-      font-family: var(--mono); font-size: 12px; padding: 1px 5px;
-      background: var(--surface-2); border-radius: 4px;
+    .deck-header h2, dialog h2, .empty-state h2 {
+      font: 600 29px/1.2 var(--serif); letter-spacing: -0.025em; margin: 0;
     }
+    .deck-subtitle { color: var(--muted); font-size: 13px; margin: 0; }
     .deck-bar {
-      height: 5px; background: var(--surface-2); border-radius: 999px;
+      height: 4px; background: var(--border); border-radius: 99px;
       overflow: hidden; margin-bottom: 22px;
     }
-    .deck-bar-fill { height: 100%; background: var(--green); transition: width 0.25s ease; }
-
+    .deck-bar-fill { height: 100%; background: var(--green); }
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px 24px;
-      margin-bottom: 18px;
-      box-shadow: var(--shadow);
-      transition: border-color 0.15s ease, opacity 0.15s ease;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 20px 16px; margin-bottom: 14px;
+      scroll-margin: 86px 0 24px; overflow-wrap: anywhere;
+      box-shadow: 0 2px 4px rgb(28 25 23 / 3%);
     }
-    .card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow); }
-    .card.is-done { opacity: 0.62; }
-
-    .card-meta {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-bottom: 10px;
-    }
-    .badges { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .card:focus { outline: none; }
+    .card.selected { box-shadow: inset 3px 0 color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+    .card-meta, .badges { display: flex; align-items: center; gap: 8px; }
+    .card-meta { justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .badges { flex-wrap: wrap; row-gap: 4px; }
+    .signal { color: var(--amber); font-size: 15px; }
     .badge {
       display: inline-flex; align-items: center; gap: 4px;
       font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
@@ -167,34 +158,22 @@
     .badge.state-deep_read { background: var(--amber-soft); color: var(--amber); }
 
     .card-title {
-      font-family: var(--serif); font-size: 22px; line-height: 1.3;
-      margin: 0 0 12px; font-weight: 600; letter-spacing: -0.015em;
+      font: 600 22px/1.25 var(--serif); margin: 0 0 6px; letter-spacing: -0.015em;
     }
     .card-title a { color: var(--text); }
-    .tldr-box {
-      background: var(--surface-2); border-radius: 10px; padding: 14px 16px;
-      font-size: 14.5px; line-height: 1.6; color: var(--text-body); margin-bottom: 14px;
+    .card-title a::after { content: ' ↗'; color: var(--muted); font: 14px var(--sans); }
+    .tldr-box { font-size: 14px; line-height: 1.55; color: var(--text-body); }
+    .card:not(.expanded) .tldr-box {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
     }
-    .takeaways { margin: 10px 0 0 18px; padding: 0; font-size: 13.5px; line-height: 1.55; color: var(--text-body); }
+    .takeaways { margin: 10px 0 12px 18px; padding: 0; font-size: 14px; color: var(--text-body); }
     .takeaways li { margin: 5px 0; }
-
-    .links-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 12px; }
-    .link-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 12.5px; font-weight: 500; padding: 5px 10px;
-      border-radius: 8px; background: var(--accent-soft); color: var(--accent);
-      border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
-      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    }
-    .link-pill.secondary { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
-
     .tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
     .tag {
       font-size: 11.5px; color: var(--muted); background: var(--surface-2);
       padding: 2px 8px; border-radius: 6px; cursor: pointer;
     }
     .tag:hover { color: var(--text); }
-    .tag.active-tag { background: var(--accent); color: var(--bg); }
 
     /* ---- Full Post / Thread Reader ---- */
     .thread-reader {
@@ -436,34 +415,68 @@
 
     .actions-row {
       display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border);
+      gap: 8px; flex-wrap: wrap; padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border-soft);
     }
     .triage-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-    .kbd {
-      font-family: var(--mono); font-size: 10.5px; opacity: 0.65;
-      background: color-mix(in srgb, var(--text) 10%, transparent);
-      padding: 1px 4px; border-radius: 4px; margin-left: 5px;
+    .actions-row button { border: 0; padding: 6px 11px; font-size: 13px; }
+    .toggle-thread-btn { color: var(--accent); margin-left: auto; }
+    .menu { position: relative; }
+    .menu summary {
+      display: grid; place-items: center; min-width: 32px; min-height: 28px;
+      cursor: pointer; list-style: none; font-size: 14px; border-radius: 7px;
     }
-
+    .menu summary::-webkit-details-marker { display: none; }
+    .menu summary:hover, .menu[open] summary, .menu-body a:hover { background: var(--surface-2); }
+    .menu-body {
+      position: absolute; z-index: 10; right: 0; top: calc(100% + 4px);
+      display: grid; min-width: 212px; width: max-content; max-width: min(300px, 78vw);
+      padding: 6px; border: 1px solid var(--border); border-radius: 12px;
+      background: var(--surface); box-shadow: var(--shadow); color: var(--text);
+      max-height: 50vh; overflow: auto;
+    }
+    .menu-body a, .menu-body button, #stats-pill { border: none; padding: 9px 12px; text-align: left; font-size: 13px; border-radius: 6px; }
+    #stats-pill { color: var(--muted); font-size: 12px; }
+    .header-actions > button, .header-actions summary { background: transparent; border: none; font-size: 17px; }
+    dialog { background: var(--surface); color: var(--text); padding: 22px; border: 1px solid var(--border); border-radius: 16px; width: min(390px, 92vw); }
+    dialog::backdrop { background: rgb(20 18 16 / 45%); }
+    dialog form { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    dialog h2 { font-size: 23px; }
+    dialog dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; font-size: 14px; }
+    dialog dt { font-family: var(--mono); }
+    dialog dd { margin: 0; }
+    #snooze button[data-days] { display: block; width: 100%; text-align: left; padding: 12px; margin-top: 8px; }
+    .mobile-target, #mobile-nav { display: none; }
+    .library-row { cursor: pointer; border-radius: 0; margin: 0; padding: 10px 16px 14px; }
+    .library-row + .library-row { border-top: none; }
+    .library-row:first-child { border-radius: 12px 12px 0 0; }
+    .library-row:last-of-type { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
+    .library-row .card-meta { margin-bottom: 1px; }
+    .library-row .card-title { font-size: 19px; margin-bottom: 2px; }
+    .library-row:not(.expanded) .tldr-box { -webkit-line-clamp: 1; color: var(--muted); font-size: 13px; }
+    .row-open { display: flex; align-items: center; width: 100%; justify-content: space-between; text-align: left; border: none; padding: 0; font: inherit; letter-spacing: inherit; }
+    .row-open:hover { color: var(--accent); background: transparent; }
+    .row-open::after { content: '⌄'; color: var(--muted); font: 16px var(--sans); }
+    .empty-state p { margin: 10px 0 20px; }
+    .empty-state h2 { color: var(--text); }
+    .empty-state button { margin: 4px; padding: 10px 16px; }
+    .note-box input { min-width: 0; }
     .filters-bar {
       display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
-      background: var(--surface); padding: 12px; border-radius: var(--radius);
-      border: 1px solid var(--border);
     }
     .filters-bar input, .filters-bar select {
       font: inherit; font-size: 13.5px; padding: 7px 10px;
       border-radius: 8px; border: 1px solid var(--border);
       background: var(--bg); color: var(--text);
     }
-    .filters-bar select { min-width: 0; max-width: 100%; }
+    .filters-bar select { flex: 1 1 115px; min-width: 0; max-width: 100%; }
     .search-field {
-      display: flex; align-items: center; flex: 1 1 220px; min-width: 0; max-width: 100%;
-      border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+      display: flex; align-items: center; flex: 1 1 100%; min-width: 0; max-width: 100%;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
     }
     .search-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
     .search-field #f-q {
       flex: 1 1 220px; min-width: 0; max-width: 100%; width: 0;
-      border: 0; outline: none; background: transparent;
+      border: 0; outline: none; background: transparent; padding: 13px 16px; font-size: 16px;
     }
     #f-q::-webkit-search-cancel-button { appearance: none; }
     #f-q-clear {
@@ -482,7 +495,8 @@
       border-radius: 10px; font-size: 13px; font-weight: 500;
       opacity: 0; transform: translateY(8px); transition: all 0.2s ease; pointer-events: none;
     }
-    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .toast button { margin-left: 14px; background: transparent; color: inherit; border: none; text-decoration: underline; }
 
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 40;
@@ -503,6 +517,40 @@
       text-align: center; padding: 48px 20px; color: var(--muted);
       background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius);
     }
+    @media (max-width: 680px) {
+      .header-inner { padding: 6px 12px; gap: 4px; }
+      .brand { gap: 6px; }
+      .brand h1 { font-size: 19px; }
+      .nav-tabs, #btn-help { display: none; }
+      #mobile-nav { display: block; font: 500 14px var(--sans); border: 0; background: var(--bg); color: var(--text); padding: 10px 0; }
+      main { padding: 20px 12px calc(140px + env(safe-area-inset-bottom)); }
+      .deck-header h2 { font-size: 23px; }
+      .deck-subtitle { font-size: 12px; }
+      .deck-bar { margin-bottom: 14px; }
+      .card { padding: 9px 14px 12px; scroll-margin: 68px 0 126px; }
+      .card-title { font-size: 20px; }
+      .card-meta { font-size: 11.5px; }
+      .thread-reader { padding: 12px; }
+      .tweet-quote { padding: 8px; }
+      .note-box input { font-size: 16px; }
+      .menu summary, button, .menu-body a, .filters-bar select { min-height: 44px; }
+      .menu summary { min-width: 44px; }
+      .filters-bar select { flex-basis: 30%; }
+      .filters-bar select:nth-last-child(-n+2) { flex-basis: 44%; }
+      .actions-row { margin-top: 4px; padding-top: 0; border: 0; }
+      .triage-btns { display: none; }
+      .selected .triage-btns {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+        position: fixed; bottom: 0; inset-inline: 0; z-index: 15;
+        background: var(--surface); border-top: 1px solid var(--border);
+        padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgb(0 0 0 / 5%);
+      }
+      .triage-btns button { padding: 4px 2px; font-size: 12px; }
+      .mobile-target { display: block; grid-column: 1/-1; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; text-align: center; color: var(--muted); font-size: 12px; }
+      .toast { bottom: calc(106px + env(safe-area-inset-bottom)); right: 12px; max-width: calc(100% - 24px); }
+      .row-open { min-height: 44px; }
+      .empty-state { padding: 32px 12px; }
+    }
   </style>
 </head>
 <body>
@@ -511,24 +559,53 @@
       <div class="brand">
         <img src="/favicon.svg" alt="" width="24" height="24" style="display:block;border-radius:6px;">
         <h1>unhoard</h1>
-        <span class="progress-pill" id="stats-pill">Loading…</span>
       </div>
       <div class="nav-tabs">
         <button class="nav-tab active" data-tab="daily">Daily Review</button>
         <button class="nav-tab" data-tab="deep">Deep Reads</button>
         <button class="nav-tab" data-tab="explore">Explore</button>
       </div>
+      <select id="mobile-nav" aria-label="View">
+        <option value="daily">Daily Review</option><option value="deep">Deep Reads</option><option value="explore">Explore</option>
+      </select>
       <div class="header-actions">
-        <button id="btn-font" title="Cycle reader font (Sans / Serif / iA Quattro)">Aa · Sans</button>
-        <button id="btn-digest" title="Preview Fri-Sat-Sun Email Digest">Digest Preview</button>
-        <button id="btn-sync" title="Sync new bookmarks from Notion">Sync</button>
-        <button id="btn-theme" title="Toggle theme">◐</button>
+        <button id="btn-help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">?</button>
+        <details class="menu" id="settings">
+          <summary aria-label="Settings" title="Settings">☰</summary>
+          <div class="menu-body">
+            <button id="btn-font">Aa · Sans</button>
+            <button id="btn-theme">Toggle light / dark</button>
+            <button id="btn-digest">Digest preview</button>
+            <button id="btn-sync">Sync from Notion</button>
+            <button id="btn-shortcuts">Keyboard shortcuts</button>
+            <button id="btn-undo" disabled>Undo last action</button>
+            <span id="stats-pill">Loading…</span>
+          </div>
+        </details>
       </div>
     </div>
   </header>
 
   <main id="app"></main>
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <dialog id="shortcuts" aria-labelledby="keys-title">
+    <form method="dialog"><h2 id="keys-title">Keyboard shortcuts</h2><button>Close</button></form>
+    <dl>
+      <dt>j / k</dt><dd>Next / previous bookmark</dd>
+      <dt>Space</dt><dd>Expand or collapse</dd>
+      <dt>d</dt><dd>Mark done</dd><dt>s</dt><dd>Save for deep reading</dd>
+      <dt>z</dt><dd>Choose a snooze date</dd><dt>x</dt><dd>Archive</dd>
+      <dt>u</dt><dd>Undo last action</dd><dt>o</dt><dd>Open primary link</dd>
+      <dt>t</dt><dd>Open original tweet</dd><dt>?</dt><dd>Show shortcuts</dd>
+    </dl>
+  </dialog>
+  <dialog id="snooze" aria-labelledby="snooze-title">
+    <form method="dialog"><h2 id="snooze-title">Snooze until</h2><button>Cancel</button></form>
+    <button data-days="1">Tomorrow</button>
+    <button data-days="next_weekend">Next weekend (Saturday)</button>
+    <button data-days="14">In two weeks</button>
+    <button id="unsnooze" hidden>Mark unread now</button>
+  </dialog>
 
   <div class="modal-backdrop" id="digest-modal">
     <div class="modal">
@@ -550,8 +627,10 @@ const FONT_CYCLE = [
 ];
 const EXPLORE_PAGE_SIZE = 25;
 const EXPLORE_SELECT_FILTERS = {
-  'f-kind': 'kind', 'f-state': 'review_state', 'f-year': 'year', 'f-sort': 'sort',
+  'f-kind': 'kind', 'f-tag': 'tag', 'f-state': 'review_state', 'f-year': 'year', 'f-sort': 'sort',
 };
+
+const DEFAULT_FILTERS = { q: '', kind: 'all', review_state: 'all', tag: '', year: '', sort: 'imported_desc' };
 
 const state = {
   tab: 'daily',
@@ -561,9 +640,12 @@ const state = {
   items: [],
   selectedIdx: 0,
   expanded: new Set(),
+  drafts: new Map(),
+  saving: false,
+  undo: null,
   autoTriggeredVideos: new Set(),
   videoPollers: new Map(),
-  filters: { q: '', kind: 'all', review_state: 'all', tag: '', year: '', sort: 'imported_desc' },
+  filters: { ...DEFAULT_FILTERS },
   exploreTotal: 0,
   exploreOffset: 0,
   exploreLoading: false,
@@ -579,12 +661,19 @@ function esc(s) {
 }
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, canUndo = false) {
   const el = document.getElementById('toast');
+  el.hidden = false;
   el.textContent = msg;
+  if (canUndo) {
+    const button = document.createElement('button');
+    button.textContent = 'Undo';
+    button.onclick = undoLast;
+    el.append(button);
+  }
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  toastTimer = setTimeout(() => { el.hidden = true; el.classList.remove('show'); }, canUndo ? 7000 : 3000);
 }
 
 async function api(path, opts = {}) {
@@ -635,25 +724,36 @@ async function loadDaily(reshuffle = false) {
     if (!isCurrentViewRequest(seq, 'daily')) return;
     state.daily = data;
     state.items = data.items;
-    state.selectedIdx = 0;
+    const saved = localStorage.getItem('daily-resume');
+    const resume = data.items.findIndex(b => isPending(b) && saved === data.date + ':' + b.page_id);
+    state.selectedIdx = resume >= 0 ? resume : data.items.findIndex(isPending);
     render();
+    selectCard(state.selectedIdx, true);
   } catch (e) {
     if (e.name !== 'AbortError' && isCurrentViewRequest(seq, 'daily')) {
-      toast('Could not load daily review.');
-      render();
+      const app = document.getElementById('app');
+      app.innerHTML = '<div class="empty-state" role="alert"><p>Could not load today’s review.</p><button>Try again</button></div>';
+      app.querySelector('button').onclick = () => loadDaily();
+      state.items = [];
     }
   }
 }
 
-async function loadDeepReads() {
+function renderList(restore) {
+  const match = restore ? state.items.findIndex(b => b.page_id === restore.id) : -1;
+  state.selectedIdx = match >= 0 ? match : Math.max(0, Math.min(restore?.idx || 0, state.items.length - 1));
+  render();
+  if (restore) selectCard(state.selectedIdx, true, true);
+}
+
+async function loadDeepReads(restore) {
   const { seq, signal } = startViewRequest();
   try {
     const data = await api('/api/bookmarks?review_state=deep_read&sort=signal_desc&limit=50', { signal });
     if (!isCurrentViewRequest(seq, 'deep')) return;
     state.items = data.items;
     state.exploreTotal = data.total;
-    state.selectedIdx = 0;
-    render();
+    renderList(restore);
   } catch (e) {
     if (e.name !== 'AbortError' && isCurrentViewRequest(seq, 'deep')) {
       toast('Could not load deep reads.');
@@ -662,7 +762,7 @@ async function loadDeepReads() {
   }
 }
 
-async function loadExplore({ offset = 0 } = {}) {
+async function loadExplore({ offset = 0, restore } = {}) {
   const { seq, signal } = startViewRequest();
   state.exploreLoading = true;
   state.exploreError = '';
@@ -677,7 +777,7 @@ async function loadExplore({ offset = 0 } = {}) {
     if (!isCurrentViewRequest(seq, 'explore')) return;
     if (offset > 0 && offset >= data.total) {
       const lastPage = Math.floor(Math.max(0, data.total - 1) / EXPLORE_PAGE_SIZE);
-      return loadExplore({ offset: lastPage * EXPLORE_PAGE_SIZE });
+      return loadExplore({ offset: lastPage * EXPLORE_PAGE_SIZE, restore });
     }
     state.items = data.items;
     state.exploreTotal = data.total;
@@ -689,9 +789,8 @@ async function loadExplore({ offset = 0 } = {}) {
     state.exploreError = 'Could not load bookmarks. Try searching again.';
     toast(state.exploreError);
   }
-  state.selectedIdx = 0;
   state.exploreLoading = false;
-  render();
+  renderList(restore);
 }
 
 async function openHashCard() {
@@ -955,98 +1054,120 @@ function renderYouTubeSummarySlots(bm) {
   }).join('');
 }
 
+function linksFor(bm) {
+  const links = new Map();
+  for (const raw of [...(bm.external_urls || []), bm.tweet_url, bm.notion_url]) {
+    if (!raw) continue;
+    let url;
+    try { url = new URL(raw); } catch { continue; }
+    if (!['https:', 'http:'].includes(url.protocol)) continue;
+    const label = raw === bm.tweet_url ? 'Original Tweet' : raw === bm.notion_url ? 'Notion'
+      : bm.unfurled?.[raw]?.title || url.hostname + url.pathname;
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
+    }
+    const key = url.href.replace(/\/$/, '');
+    if (!links.has(key)) links.set(key, { url: raw, label });
+  }
+  return [...links.values()];
+}
+
 function primaryLink(bm) {
-  const urls = bm.external_urls || [];
-  if (urls.length) return urls[0];
-  return bm.tweet_url || bm.notion_url || '#';
+  return linksFor(bm)[0]?.url;
+}
+
+function isPending(bm) {
+  return bm.review_state === 'unread' || (bm.review_state === 'snoozed' &&
+    (!bm.snooze_until || bm.snooze_until <= state.daily?.date));
+}
+
+function summaryText(value) {
+  return String(value ?? '').replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, '$1');
 }
 
 function cardHTML(bm, idx) {
-  const isSel = idx === state.selectedIdx;
-  const isOpen = state.expanded.has(bm.page_id);
+  const id = esc(bm.page_id);
+  const open = state.expanded.has(bm.page_id);
+  const compact = state.tab === 'explore' && !open;
   const kind = bm.kind || bm.bookmark_type || 'Tweet';
   const posted = (bm.posted_at || bm.imported_at || '').slice(0, 10);
-  const stars = bm.signal_score ? '★'.repeat(bm.signal_score) : '';
-  const isDone = bm.review_state === 'done' || bm.review_state === 'archived';
-
-  const extLinks = (bm.external_urls || []).map(u => {
-    const meta = (bm.unfurled || {})[u] || {};
-    let label = meta.title || u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 52);
-    if (meta.stars) label += ` (${meta.stars.toLocaleString()}★)`;
-    return `<a class="link-pill" href="${esc(u)}" target="_blank" rel="noopener noreferrer">↗ ${esc(label)}</a>`;
-  }).join('');
-
-  const takeaways = (bm.key_takeaways || []).length
-    ? `<ul class="takeaways">${bm.key_takeaways.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
-    : '';
-
-  const tldr = bm.tldr
-    ? `<div class="tldr-box"><div>${esc(bm.tldr)}</div>${takeaways}</div>`
-    : `<div class="tldr-box" style="color:var(--muted)">${esc((bm.plain_text || bm.tweet_title || '').slice(0, 320))}</div>`;
-
-  const tags = (bm.tags || []).map(t =>
-    `<span class="tag" data-tag="${esc(t)}">#${esc(t)}</span>`
-  ).join('');
+  const [primary, ...others] = linksFor(bm);
+  const title = esc(bm.display_title);
+  const summary = summaryText(bm.tldr || bm.plain_text || bm.tweet_title);
+  const pending = state.tab === 'daily' && isPending(bm);
+  const status = pending ? '' : ({
+    done: 'Done', deep_read: 'Saved', archived: 'Archived',
+    snoozed: bm.snooze_until ? 'Until ' + bm.snooze_until : 'Snoozed',
+  })[bm.review_state];
+  const overflow = others.length ? `
+    <details class="menu">
+      <summary aria-label="More links">•••</summary>
+      <div class="menu-body">${others.map(link =>
+        `<a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.label)} ↗</a>`
+      ).join('')}</div>
+    </details>` : '';
+  const heading = compact ? `<button class="row-open" aria-expanded="false">${title}</button>`
+    : primary ? `<a href="${esc(primary.url)}" title="${esc(primary.label)}" target="_blank" rel="noopener noreferrer">${title}</a>` : title;
 
   return `
-  <article class="card ${isSel ? 'selected' : ''} ${isDone ? 'is-done' : ''}" data-idx="${idx}" data-id="${esc(bm.page_id)}">
+  <article tabindex="-1" class="card ${idx === state.selectedIdx ? 'selected' : ''} ${open ? 'expanded' : ''} ${state.tab === 'explore' ? 'library-row' : ''}" data-idx="${idx}" data-id="${id}">
     <div class="card-meta">
       <div class="badges">
         <span class="badge kind-${esc(kind)}">${esc(kind)}</span>
-        ${bm.effort ? `<span class="badge">${esc(bm.effort)}</span>` : ''}
-        ${stars ? `<span class="badge" title="Signal score">${stars}</span>` : ''}
-        ${bm.review_state !== 'unread' ? `<span class="badge state-${esc(bm.review_state)}">${esc(bm.review_state.replace('_',' '))}</span>` : ''}
+        ${bm.signal_score >= 5 ? '<span class="signal" role="img" title="High signal" aria-label="High signal">✦</span>' : ''}
+        ${esc(bm.author || bm.author_handle || 'Unknown')} ${posted ? ' · ' + esc(posted) : ''}
+        ${status ? `<span class="badge state-${esc(bm.review_state)}">${esc(status)}</span>` : ''}
       </div>
-      <div><strong>${esc(bm.author || 'Unknown')}</strong> ${esc(bm.author_handle || '')} · ${esc(posted)}</div>
+      ${overflow}
     </div>
+    <h3 class="card-title">${heading}</h3>
+    ${open && !bm.tldr ? '' : `<div class="tldr-box">${esc(summary)}</div>`}
+    ${open ? readerHTML(bm) : ''}
+    ${compact ? '' : `<div class="actions-row">
+      <div class="triage-btns">
+        <span class="mobile-target">${title}</span>
+        <button class="done-btn" aria-pressed="${bm.review_state === 'done'}" data-act="done">✓ Done</button>
+        <button class="deep-btn" aria-pressed="${bm.review_state === 'deep_read'}" data-act="deep_read">☆ Deep Read</button>
+        <button data-act="snoozed" aria-haspopup="dialog">Snooze ⌄</button>
+        <button data-act="archived" aria-pressed="${bm.review_state === 'archived'}">Archive</button>
+      </div>
+      <button class="toggle-thread-btn" aria-expanded="${open}">${open ? 'Show less ⌃' : 'Show more ⌄'}</button>
+    </div>`}
+  </article>`;
+}
 
-    <h3 class="card-title"><a href="${esc(primaryLink(bm))}" target="_blank" rel="noopener noreferrer">${esc(bm.display_title)}</a></h3>
-    ${tldr}
-
-    <div class="links-row">
-      ${extLinks}
-      ${bm.tweet_url ? `<a class="link-pill secondary" href="${esc(bm.tweet_url)}" target="_blank" rel="noopener noreferrer">Original Tweet</a>` : ''}
-      ${bm.notion_url ? `<a class="link-pill secondary" href="${esc(bm.notion_url)}" target="_blank" rel="noopener noreferrer">Notion</a>` : ''}
-    </div>
-
+function readerHTML(bm) {
+  const takeaways = (bm.key_takeaways || []).map(t =>
+    `<li>${esc(summaryText(t))}</li>`).join('');
+  const tags = (bm.tags || []).map(t =>
+    `<button class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
+  return `
+    ${takeaways ? `<ul class="takeaways">${takeaways}</ul>` : ''}
     ${tags ? `<div class="tags-row">${tags}</div>` : ''}
-
-    <div class="thread-reader ${isOpen ? 'open' : ''}">
+    <div class="thread-reader open">
       ${renderBlocks(bm.raw_blocks, bm) || `<div class="tweet-body">${formatBodyParagraphs(bm.plain_text || bm.tweet_title, [])}</div>`}
       ${renderYouTubeSummarySlots(bm)}
       <div class="note-box">
-        <input type="text" class="note-input" data-id="${esc(bm.page_id)}" placeholder="Add a personal takeaway or note (Enter to save)…" value="${esc(bm.user_note || '')}">
+        <input type="text" class="note-input" data-id="${esc(bm.page_id)}" aria-label="Personal note" placeholder="Add a personal note…" value="${esc(state.drafts.get(bm.page_id) ?? bm.user_note ?? '')}">
         <button class="save-note-btn" data-id="${esc(bm.page_id)}">Save note</button>
       </div>
-    </div>
-
-    <div class="actions-row">
-      <div class="triage-btns">
-        <button class="done-btn ${bm.review_state==='done'?'active-state':''}" data-act="done" data-id="${esc(bm.page_id)}">✓ Done<span class="kbd">d</span></button>
-        <button class="deep-btn ${bm.review_state==='deep_read'?'active-state':''}" data-act="deep_read" data-id="${esc(bm.page_id)}">★ Deep Read<span class="kbd">s</span></button>
-        <button class="${bm.review_state==='snoozed'?'active-state':''}" data-act="snoozed" data-id="${esc(bm.page_id)}">⏰ Snooze 14d<span class="kbd">z</span></button>
-        <button class="${bm.review_state==='archived'?'active-state':''}" data-act="archived" data-id="${esc(bm.page_id)}">✕ Skip<span class="kbd">x</span></button>
-      </div>
-      <button class="toggle-thread-btn" data-id="${esc(bm.page_id)}">
-        ${isOpen ? 'Hide Thread' : `Read Full ${bm.bookmark_type === 'Thread' ? 'Thread' : 'Post'}`}<span class="kbd">Space</span>
-      </button>
-    </div>
-  </article>`;
+    </div>`;
 }
 
 function mountExplore(app) {
   app.innerHTML = `
+      <div class="deck-header"><h2>Explore</h2></div>
       <div class="filters-bar">
         <div class="search-field">
-          <input id="f-q" type="search" aria-label="Search bookmarks" placeholder="Full-text search across synced threads, papers, repos…">
+          <input id="f-q" type="search" aria-label="Search bookmarks" placeholder="Search bookmarks…">
           <button id="f-q-clear" type="button" aria-label="Clear search" hidden>×</button>
         </div>
-        <select id="f-kind">
+        <select id="f-kind" aria-label="Kind">
           <option value="all">All kinds</option>
           ${['Paper','Repo','Thread','Article','Talk','Tool','Note'].map(k =>
             `<option value="${k}">${k}</option>`).join('')}
         </select>
-        <select id="f-state">
+        <select id="f-state" aria-label="Status">
           <option value="all">Any status</option>
           <option value="unread">Unread</option>
           <option value="deep_read">Deep Read</option>
@@ -1054,14 +1175,14 @@ function mountExplore(app) {
           <option value="snoozed">Snoozed</option>
           <option value="archived">Archived</option>
         </select>
-        <select id="f-year"><option value="">All years</option></select>
-        <select id="f-sort">
+        <select id="f-year" aria-label="Year"><option value="">All years</option></select>
+        <select id="f-tag" aria-label="Tag"></select>
+        <select id="f-sort" aria-label="Sort by">
           <option value="imported_desc">Newest</option>
           <option value="signal_desc">Highest signal</option>
           <option value="posted_asc">Oldest first</option>
         </select>
       </div>
-      <div id="explore-tags"></div>
       <div id="explore-status" role="status"></div>
       <div id="explore-results"></div>
   `;
@@ -1119,6 +1240,7 @@ function mountExplore(app) {
     if (!button || button.disabled || state.exploreLoading || exploreDebounceTimer !== undefined || composing) return;
     const step = button.id === 'pg-next' ? EXPLORE_PAGE_SIZE : -EXPLORE_PAGE_SIZE;
     loadExplore({ offset: state.exploreOffset + step });
+    window.scrollTo(0, 0);
   });
 }
 
@@ -1128,6 +1250,15 @@ function cardsHTML() {
 }
 
 function renderExploreResults() {
+  const tag = document.getElementById('f-tag');
+  const tags = [...(state.stats?.top_tags || [])];
+  if (state.filters.tag && !tags.some(t => t.tag === state.filters.tag)) tags.unshift({tag: state.filters.tag});
+  const tagOptions = '<option value="">All tags</option>' + tags.map(t =>
+    `<option value="${esc(t.tag)}">#${esc(t.tag)}${t.count ? ' (' + t.count + ')' : ''}</option>`).join('');
+  if (tag.innerHTML !== tagOptions) {
+    tag.innerHTML = tagOptions;
+    tag.value = state.filters.tag;
+  }
   const year = document.getElementById('f-year');
   const years = Object.keys(state.stats?.by_year || {});
   const options = '<option value="">All years</option>' +
@@ -1141,13 +1272,6 @@ function renderExploreResults() {
     if (control !== document.activeElement && control.value !== state.filters[key]) control.value = state.filters[key];
   }
   document.getElementById('f-q-clear').hidden = !state.filters.q;
-
-  const tags = document.getElementById('explore-tags');
-  const topTags = state.stats?.top_tags.slice(0, 15) || [];
-  tags.innerHTML = state.filters.tag || topTags.length ? `<div class="tags-row">
-    ${state.filters.tag ? `<button class="tag active-tag" type="button" data-tag="">✕ #${esc(state.filters.tag)}</button>` : ''}
-    ${topTags.map(t => `<button class="tag" type="button" data-tag="${esc(t.tag)}">#${esc(t.tag)} (${t.count})</button>`).join('')}
-  </div>` : '';
 
   const status = document.getElementById('explore-status');
   const statusText = state.exploreLoading ? 'Loading bookmarks…' :
@@ -1175,52 +1299,136 @@ function render() {
     return;
   }
 
-  let header;
+  const total = state.items.length;
   if (state.tab === 'daily') {
-    const reviewed = state.items.filter(b => b.review_state !== 'unread').length;
-    const total = state.items.length;
-    const pct = total ? Math.round((reviewed / total) * 100) : 0;
-    header = `
+    const reviewed = total - state.items.filter(isPending).length;
+    const size = state.daily?.size || 5;
+    if (state.daily && reviewed === total) {
+      state.selectedIdx = -1;
+      app.innerHTML = `<section class="empty-state">
+        <h2>${total ? 'All caught up' : 'No more bookmarks for today'}</h2>
+        <p>${total ? `You reviewed ${total} bookmark${total === 1 ? '' : 's'}. Come back tomorrow for a fresh deck.` : 'Sync new saves or revisit your library.'}</p>
+        <button id="view-deep">View Deep Reads</button>
+        ${total ? `<button class="primary" id="btn-reshuffle">Review another ${size}</button>` : ''}
+      </section>`;
+      app.querySelector('#view-deep').onclick = () => navigate('deep');
+      app.querySelector('#btn-reshuffle')?.addEventListener('click', () => loadDaily(true));
+      return;
+    }
+    app.innerHTML = `
       <div class="deck-header">
-        <div>
-          <h2>Today's Review</h2>
-          <p class="deck-subtitle">${reviewed} of ${total} triaged · 2 Fresh + 2 Vault Gems + 1 Wildcard · Shortcuts: <code>j/k</code> move, <code>d</code> done, <code>s</code> deep read, <code>Space</code> expand</p>
-        </div>
-        <button id="btn-reshuffle">↻ Fresh 5 Cards</button>
+        <h2>Today’s review</h2>
+        <span class="deck-subtitle">${reviewed} of ${total} reviewed</span>
       </div>
-      <div class="deck-bar"><div class="deck-bar-fill" style="width:${pct}%"></div></div>
-    `;
+      <div class="deck-bar"><div class="deck-bar-fill" style="width:${total ? reviewed / total * 100 : 0}%"></div></div>
+      ${cardsHTML()}`;
   } else {
-    header = `
-      <div class="deck-header">
-        <div>
-          <h2>Deep Read Queue</h2>
-          <p class="deck-subtitle">${state.exploreTotal} starred papers, repos, and long threads saved for focused reading.</p>
-        </div>
-      </div>
-    `;
+    app.innerHTML = `<div class="deck-header">
+      <h2>Deep Reads</h2><span class="deck-subtitle">${state.exploreTotal} saved</span>
+    </div>${cardsHTML()}`;
   }
-
-  app.innerHTML = header + cardsHTML();
   bindEvents(app);
 }
 
-async function triage(pageId, newState) {
-  const item = state.items.find(x => x.page_id === pageId);
-  if (!item) return;
-  const targetState = item.review_state === newState ? 'unread' : newState;
-  const res = await api(`/api/bookmarks/${pageId}/triage`, {
-    method: 'POST',
-    body: JSON.stringify({ state: targetState, snooze_days: 14, sync_to_notion: true }),
-  });
-  Object.assign(item, res.bookmark);
-  const syncedMsg = res.notion_synced ? ' (synced to Notion)' : '';
-  toast(`Marked ${targetState.replace('_', ' ')}${syncedMsg}`);
-  await loadStats();
-  if (state.tab === 'daily' && targetState !== 'unread' && state.selectedIdx < state.items.length - 1) {
-    state.selectedIdx++;
+function selectCard(idx, scroll = false, focus = false) {
+  const el = document.querySelector(`.card[data-idx="${idx}"]`);
+  if (!el) return;
+  state.selectedIdx = idx;
+  document.querySelector('.card.selected')?.classList.remove('selected');
+  el.classList.add('selected');
+  if (state.tab === 'daily' && isPending(state.items[idx])) {
+    localStorage.setItem('daily-resume', state.daily.date + ':' + state.items[idx].page_id);
   }
+  if (focus) el.focus({ preventScroll: true });
+  if (scroll) el.scrollIntoView({ block: 'nearest' });
+}
+
+function toggleCard(idx) {
+  const id = state.items[idx].page_id;
+  if (state.expanded.has(id)) state.expanded.delete(id);
+  else state.expanded.add(id);
   render();
+  selectCard(idx, false, true);
+  const el = document.querySelector('.card.selected');
+  if (el && (el.getBoundingClientRect().top < 60 || el.getBoundingClientRect().top > innerHeight / 2)) {
+    el.scrollIntoView({ block: 'start' });
+  }
+}
+
+function startAction(idx, action) {
+  if (state.saving) return toast('Saving the previous change…');
+  selectCard(idx);
+  const item = state.items[idx];
+  if (action === 'snoozed') {
+    const dialog = document.getElementById('snooze');
+    dialog.dataset.id = item.page_id;
+    document.getElementById('unsnooze').hidden = item.review_state !== 'snoozed';
+    dialog.showModal();
+    return;
+  }
+  triage(item.page_id, { state: item.review_state === action ? 'unread' : action });
+}
+
+function undoLast() {
+  const last = state.undo;
+  if (last) triage(last.id, last.body, true);
+}
+
+async function triage(pageId, body, undo = false) {
+  if (state.saving) return toast('Saving the previous change…');
+  state.saving = true;
+  document.body.classList.add('saving');
+  const selected = state.selectedIdx;
+  const savingTimer = setTimeout(() => toast('Saving…'), 350);
+  const seq = viewRequestSeq;
+  try {
+    const res = await api(`/api/bookmarks/${encodeURIComponent(pageId)}/triage`, {
+      method: 'POST', body: JSON.stringify(body),
+    });
+    clearTimeout(savingTimer);
+    state.undo = undo ? null : {
+      id: pageId,
+      body: { state: res.previous.review_state, snooze_until: res.previous.snooze_until,
+        sync_to_notion: res.notion_synced, require_notion_sync: res.notion_synced },
+    };
+    document.getElementById('btn-undo').disabled = !state.undo;
+    const message = undo ? 'Action undone' : body.state === 'snoozed'
+      ? 'Snoozed until ' + res.bookmark.snooze_until
+      : { done: 'Marked done', unread: 'Marked unread', archived: 'Archived', deep_read: 'Saved to Deep Reads' }[body.state];
+    toast(message + (res.notion_error ? ' · Notion sync failed' : ''), !undo);
+    loadStats().catch(() => {});
+    const idx = state.items.findIndex(item => item.page_id === pageId);
+    if (idx >= 0) Object.assign(state.items[idx], res.bookmark);
+    const advance = seq === viewRequestSeq && selected === state.selectedIdx;
+    const restore = advance ? { id: pageId, idx: Math.max(idx, 0) }
+      : { id: state.items[state.selectedIdx]?.page_id, idx: state.selectedIdx };
+    if (state.tab === 'deep') {
+      await loadDeepReads(restore);
+    } else if (state.tab === 'explore' && state.filters.review_state !== 'all' && seq === viewRequestSeq) {
+      await loadExplore({ offset: state.exploreOffset, restore });
+    } else if (idx >= 0) {
+      let next = idx;
+      if (state.tab === 'daily' && !undo && !isPending(res.bookmark)) {
+        state.expanded.delete(pageId);
+        next = state.items.findIndex((item, i) => i > idx && isPending(item));
+        if (next < 0) next = state.items.findIndex(isPending);
+      }
+      if (advance) state.selectedIdx = next;
+      render();
+      if (state.selectedIdx >= 0) {
+        selectCard(state.selectedIdx, advance, !document.activeElement.matches('input, textarea, select'));
+      } else {
+        window.scrollTo(0, 0);
+        document.getElementById('view-deep')?.focus();
+      }
+    }
+  } catch {
+    toast(undo ? 'Could not undo. Try again.' : 'Could not save this change. Try again.', undo);
+  } finally {
+    clearTimeout(savingTimer);
+    document.body.classList.remove('saving');
+    state.saving = false;
+  }
 }
 
 async function saveNote(pageId, note) {
@@ -1230,6 +1438,7 @@ async function saveNote(pageId, note) {
   });
   const item = state.items.find(x => x.page_id === pageId);
   if (item) Object.assign(item, res.bookmark);
+  if (state.drafts.get(pageId) === note) state.drafts.delete(pageId);
   toast('Note saved');
 }
 
@@ -1321,10 +1530,17 @@ function bindVideoSlotEvents(root) {
 
 function bindEvents(root) {
   root.querySelectorAll('.card').forEach(el => {
+    const idx = Number(el.dataset.idx);
+    el.addEventListener('focusin', () => {
+      if (idx !== state.selectedIdx) selectCard(idx);
+    });
     el.addEventListener('click', e => {
-      if (e.target.closest('button, a, input, video, details, summary, .tag[data-tag]')) return;
-      state.selectedIdx = Number(el.dataset.idx);
-      render();
+      const action = e.target.closest('[data-act]');
+      if (action) return startAction(idx, action.dataset.act);
+      if (e.target.closest('.toggle-thread-btn, .row-open')) return toggleCard(idx);
+      if (e.target.closest('button, a, input, video, details, summary, .thread-reader')) return;
+      if (state.tab === 'explore' && !el.classList.contains('expanded')) toggleCard(idx);
+      else selectCard(idx);
     });
   });
   bindVideoSlotEvents(root);
@@ -1362,16 +1578,6 @@ function bindEvents(root) {
       }
     }
   }
-  root.querySelectorAll('[data-act]').forEach(btn => {
-    btn.addEventListener('click', () => triage(btn.dataset.id, btn.dataset.act));
-  });
-  root.querySelectorAll('.toggle-thread-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.dataset.id;
-      if (state.expanded.has(id)) state.expanded.delete(id); else state.expanded.add(id);
-      render();
-    });
-  });
   root.querySelectorAll('.save-note-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const inp = root.querySelector(`.note-input[data-id="${btn.dataset.id}"]`);
@@ -1379,16 +1585,18 @@ function bindEvents(root) {
     });
   });
   root.querySelectorAll('.note-input').forEach(inp => {
+    inp.addEventListener('input', () => state.drafts.set(inp.dataset.id, inp.value));
     inp.addEventListener('keydown', e => {
       if (e.key === 'Enter') saveNote(inp.dataset.id, inp.value);
     });
   });
-  root.querySelector('#btn-reshuffle')?.addEventListener('click', () => loadDaily(true));
 }
 
 function setTab(tab) {
   if (tab === state.tab) return;
   state.tab = tab;
+  document.getElementById('mobile-nav').value = tab;
+  state.expanded.clear();
   state.items = [];
   state.selectedIdx = 0;
   state.exploreTotal = 0;
@@ -1418,18 +1626,43 @@ document.getElementById('btn-font').addEventListener('click', () => {
 document.getElementById('app').addEventListener('click', e => {
   const tag = e.target.closest('.tag[data-tag]');
   if (!tag) return;
-  setTab('explore');
+  if (state.tab !== 'explore') state.filters = { ...DEFAULT_FILTERS };
   state.filters.tag = tag.dataset.tag;
-  loadExplore();
+  navigate('explore');
 });
 
+function navigate(tab) {
+  setTab(tab);
+  history.replaceState(null, '', '#');
+  window.scrollTo(0, 0);
+  if (tab === 'daily') loadDaily();
+  else if (tab === 'deep') loadDeepReads();
+  else loadExplore();
+}
+
 document.querySelectorAll('.nav-tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    setTab(btn.dataset.tab);
-    history.replaceState(null, '', '#');
-    if (state.tab === 'daily') loadDaily(false);
-    else if (state.tab === 'deep') loadDeepReads();
-    else loadExplore();
+  btn.addEventListener('click', () => navigate(btn.dataset.tab));
+});
+document.getElementById('mobile-nav').onchange = e => navigate(e.target.value);
+document.getElementById('btn-undo').onclick = undoLast;
+function showShortcuts() { document.getElementById('shortcuts').showModal(); }
+document.getElementById('btn-help').onclick = showShortcuts;
+document.getElementById('btn-shortcuts').onclick = showShortcuts;
+document.getElementById('unsnooze').onclick = () => {
+  const dialog = document.getElementById('snooze');
+  dialog.close();
+  triage(dialog.dataset.id, { state: 'unread' });
+};
+document.querySelectorAll('#snooze [data-days]').forEach(button => {
+  button.onclick = () => {
+    const dialog = document.getElementById('snooze');
+    dialog.close();
+    triage(dialog.dataset.id, { state: 'snoozed', snooze_days: button.dataset.days });
+  };
+});
+document.addEventListener('click', e => {
+  document.querySelectorAll('.menu[open]').forEach(menu => {
+    if (!menu.contains(e.target) || e.target.closest('button, a')) menu.open = false;
   });
 });
 
@@ -1469,22 +1702,27 @@ document.getElementById('digest-modal').addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-  if (e.key === ' ' && e.target.closest?.('#app button, #app a')) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.menu[open]').forEach(menu => menu.open = false);
+    document.getElementById('digest-modal').classList.remove('open');
+    return;
+  }
+  if (document.querySelector('.modal-backdrop.open, .menu[open]')) return;
+  if (e.key === ' ' && e.target.closest?.('button, a, summary, video')) return;
+  if (e.key === '?') return showShortcuts();
+  if (e.key === 'u') return undoLast();
   const cur = state.items[state.selectedIdx];
   if (!cur) return;
-  if (e.key === 'j') { state.selectedIdx = Math.min(state.items.length - 1, state.selectedIdx + 1); render(); document.querySelector('.card.selected')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-  else if (e.key === 'k') { state.selectedIdx = Math.max(0, state.selectedIdx - 1); render(); document.querySelector('.card.selected')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-  else if (e.key === 'd') triage(cur.page_id, 'done');
-  else if (e.key === 's') triage(cur.page_id, 'deep_read');
-  else if (e.key === 'z') triage(cur.page_id, 'snoozed');
-  else if (e.key === 'x') triage(cur.page_id, 'archived');
-  else if (e.key === 'o') window.open(primaryLink(cur), '_blank', 'noopener,noreferrer');
+  const actions = { d: 'done', s: 'deep_read', z: 'snoozed', x: 'archived' };
+  if (e.key === 'j') selectCard(state.selectedIdx + 1, true, true);
+  else if (e.key === 'k') selectCard(state.selectedIdx - 1, true, true);
+  else if (actions[e.key] && !e.repeat) startAction(state.selectedIdx, actions[e.key]);
+  else if (e.key === 'o' && primaryLink(cur)) window.open(primaryLink(cur), '_blank', 'noopener,noreferrer');
   else if (e.key === 't' && cur.tweet_url) window.open(cur.tweet_url, '_blank', 'noopener,noreferrer');
   else if (e.key === ' ') {
     e.preventDefault();
-    if (state.expanded.has(cur.page_id)) state.expanded.delete(cur.page_id);
-    else state.expanded.add(cur.page_id);
-    render();
+    toggleCard(state.selectedIdx);
   }
 });
 
