@@ -7,7 +7,7 @@ name = "unhoard-cli"
 version = "0.3.0"
 description = "Unhoard your Notion Twitter/X bookmarks — Readwise-style daily review dashboard, Fri-Sat-Sun push email digest, >30m video summaries, and local MCP server"
 readme = "README.md"
-license = "MIT"
+license = "LicenseRef-MITNC-1.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [
@@ -20,7 +20,6 @@ classifiers = [
     "Environment :: Web Environment",
     "Intended Audience :: Developers",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",

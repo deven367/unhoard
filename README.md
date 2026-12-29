@@ -259,4 +259,4 @@ Missing optional properties degrade gracefully.
 
 ## License
 
-[MIT](LICENSE)
+[MIT + NO CLAUDE License (`MITNC-1.0`)](LICENSE) (`LicenseRef-MITNC-1.0`) — permissive MIT-style terms for everyone except Anthropic, PBC.
